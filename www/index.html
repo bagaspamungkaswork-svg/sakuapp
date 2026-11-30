@@ -3651,7 +3651,7 @@ button.bwb-c { cursor: pointer; }
 .pt3 .btn-primary { background: #fff; color: #0A3FC2; border-color: #fff; }
 .pt3-big { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .pt3-big small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; } .pt3-big b { font-family: var(--f-mono); font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; overflow-wrap: anywhere; }
-.pt3 .pt-rng { background: rgba(255, 255, 255, .16); } .pt3 .pt-rng button { color: inherit; } .pt3 .pt-rng button[aria-pressed="true"] { background: #fff; color: #0A3FC2; }
+.pt3 .pt-rng { background: rgba(255, 255, 255, .16); } .pt3 .pt-rng button { color: inherit; padding-left: 10px; padding-right: 10px; font-size: 12px; } .pt3 .pt-rng button[aria-pressed="true"] { background: #fff; color: #0A3FC2; }
 .pt3-sg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pt3-s { background: rgba(255, 255, 255, .13); border-radius: 16px; padding: 12px 14px; display: grid; gap: 2px; } .pt3-s span { font-size: 12px; font-weight: 600; opacity: .85; } .pt3-s b { font-family: var(--f-mono); font-size: 20px; } .pt3-s small { font-size: 11.5px; opacity: .8; }
 @media (max-width: 520px) { .pt3 { border-radius: 20px; padding: 16px; } .pt3-sg { grid-template-columns: 1fr; } }
@@ -3745,6 +3745,38 @@ button.bwb-c { cursor: pointer; }
 .pt-inbox { border-left: 4px solid var(--warn); }
 .pt2-card .pt-acts { padding-left: 42px; } .pt2-card .pt-acts .btn { min-height: 36px; padding: 0 14px; font-size: 13px; box-shadow: none; }
 @media (max-width: 640px) { .pt2-card .pt-acts { padding-left: 0; } .pt2-card { padding: 16px; } .pt2-amt b { font-size: 24px; } }
+/* ===== v1.21.0: tampilan baru, krem + indigo + limau, dengan maskot ===== */
+:root { --f-display: "Bricolage Grotesque", var(--f-body); --bg: #FFF3DC; --surface: #FFFFFF; --glass: rgba(255, 255, 255, .94); --sunken: #F6E7C8; --ink: #1A1446; --wordmark: #1A1446; --ink-2: #3F3866; --ink-3: #5C5585; --line: #EBDDC0; --line-2: #DCCBA6; --accent: #3B2BFF; --accent-soft: #E6E2FF; --accent-ring: rgba(59, 43, 255, .28); --brand: #3B2BFF; --brand-soft: #E6E2FF; --deep: #3B2BFF; --deep-ink: #FFFFFF; --deep-ink-2: #DCD6FF; --pop: #3B2BFF; --focus: #3B2BFF; --hero-bg: linear-gradient(150deg, #3B2BFF, #6A4DFF); --login-bg: linear-gradient(160deg, #3B2BFF, #6A4DFF 60%, #9A6BFF); --glow: none; --lime: #CDF564; --coral: #FF7A59; --shadow-1: 0 1px 2px rgba(26, 20, 70, .05), 0 12px 26px -16px rgba(26, 20, 70, .28); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #130E33; --surface: #1D1647; --glass: rgba(29, 22, 71, .94); --sunken: #251C5A; --ink: #F4F0FF; --wordmark: #FFFFFF; --ink-2: #CFC7F5; --ink-3: #A89FD6; --line: #2E2566; --line-2: #3D3380; --accent: #B7A8FF; --accent-ink: #130E33; --accent-soft: #2A2166; --accent-ring: rgba(183, 168, 255, .35); --brand: #B7A8FF; --brand-soft: #2A2166; --deep: #2A1F7A; --deep-ink: #FFFFFF; --pop: #B7A8FF; --focus: #B7A8FF; --hero-bg: linear-gradient(150deg, #2A1F7A, #4A35C8); --login-bg: linear-gradient(160deg, #2A1F7A, #4A35C8 60%, #6A4DFF); } }
+:root[data-theme="dark"] { --bg: #130E33; --surface: #1D1647; --glass: rgba(29, 22, 71, .94); --sunken: #251C5A; --ink: #F4F0FF; --wordmark: #FFFFFF; --ink-2: #CFC7F5; --ink-3: #A89FD6; --line: #2E2566; --line-2: #3D3380; --accent: #B7A8FF; --accent-ink: #130E33; --accent-soft: #2A2166; --accent-ring: rgba(183, 168, 255, .35); --brand: #B7A8FF; --brand-soft: #2A2166; --deep: #2A1F7A; --deep-ink: #FFFFFF; --pop: #B7A8FF; --focus: #B7A8FF; --hero-bg: linear-gradient(150deg, #2A1F7A, #4A35C8); --login-bg: linear-gradient(160deg, #2A1F7A, #4A35C8 60%, #6A4DFF); }
+h1, h2, .big, .welcome-h { font-family: var(--f-display); letter-spacing: -.03em; }
+.card, .bento .card { border-radius: 24px; }
+.hm-shape { display: none; }
+.hm-card { border-radius: 30px; }
+.hm-card::after { content: ""; position: absolute; right: -34px; top: -46px; width: 150px; height: 150px; border-radius: 50%; background: var(--lime); opacity: .95; z-index: 0; pointer-events: none; }
+.hm-card > * { position: relative; z-index: 1; }
+.hero-home .hstat.hs-in { background: #CDF564; } .hero-home .hstat.hs-out { background: #FF7A59; }
+.hero-home .hstat.hs-in .k, .hero-home .hstat.hs-in .v, .hero-home .hstat.hs-out .k, .hero-home .hstat.hs-out .v { color: #1A1446; }
+.welcome { display: flex; align-items: center; gap: 12px; }
+.wl-m { width: 54px; height: 54px; border-radius: 20px; background: var(--lime); display: grid; place-items: center; overflow: hidden; flex: none; border: 2.5px solid #1A1446; }
+.mas-e { display: flex; justify-content: center; margin-bottom: 6px; animation: bob 3.4s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+.login-brand .saku-art { display: none; }
+.lg-mas { position: absolute; right: 18px; bottom: 14px; animation: bob 3.4s ease-in-out infinite; pointer-events: none; z-index: 0; }
+.login-brand::before { background: radial-gradient(closest-side, rgba(205, 245, 100, .85), rgba(205, 245, 100, 0)); }
+.login-brand::after { background: radial-gradient(closest-side, rgba(255, 122, 89, .7), rgba(255, 122, 89, 0)); }
+.login-brand h1 span { color: #CDF564; }
+@media (prefers-reduced-motion: reduce) { .mas-e, .lg-mas { animation: none; } }
+@media (max-width: 760px) { .lg-mas { right: 10px; bottom: 6px; } .lg-mas svg { width: 96px; height: 96px; } }
+/* intro baru: indigo, blob limau dan koral, maskot */
+.intro { background: linear-gradient(170deg, #3B2BFF, #6A4DFF 55%, #9A6BFF); }
+.intro::before, .intro::after { background: var(--lime); background-image: none; border-radius: 50%; transform: none; aspect-ratio: 1; animation: none; }
+.intro::before { width: min(70vw, 420px); right: -16vw; top: -12vh; background: #CDF564; }
+.intro::after { width: min(64vw, 380px); left: -18vw; bottom: -14vh; background: #FF7A59; }
+.intro-mas { animation: bob 3.2s ease-in-out infinite, intro-pop .7s cubic-bezier(.2, 1.4, .4, 1) both; filter: drop-shadow(0 16px 0 rgba(26, 20, 70, .2)); }
+.intro-hi { color: #E4DEFF; margin-top: 18px; }
+.intro-bar i { background: #CDF564; }
+@media (prefers-reduced-motion: reduce) { .intro-mas { animation: none; } }
 </style>
 </head>
 <body>
