@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.20.2', APP_BUILD = 36;
+const APP_VERSION = '1.20.3', APP_BUILD = 37;
 const CHANGELOG = [
+  { v: '1.20.3', d: '2026-11-30', items: ["Perbaikan: memilih Lama laporan di Analisis (Rincian) tidak lagi melempar ke Beranda."] },
   { v: '1.20.2', d: '2026-11-26', items: ["Halaman bayar teman gaya baru: pilih bulan yang dibayar, status tahunan atau bulanan tetap bisa dibuka, dan intro SaKu muncul setelah bukti terkirim. Pemilik mendapat menu notifikasi bukti bayar, pop up loading saat membuka bukti, dan halaman Patungan bergaya biru."] },
   { v: '1.20.1', d: '2026-11-25', items: ['Patungan tampil lebih ringkas: ringkasan satu panel, bar progres bayar per periode, jatuh tempo berikutnya, dan status tiap teman lebih jelas.'] },
   { v: '1.20.0', d: '2026-11-25', items: ['Patungan: tagih teman untuk IndiHome, Netflix, dan layanan digital lain. Unggah bukti bayar Anda dulu, kirim tautan lewat WhatsApp, teman mengunggah bukti transfer sendiri, termasuk bayar sekaligus beberapa periode (bulanan sampai tahunan).'] },
@@ -11980,7 +11981,7 @@ Object.assign(ACT, {
   }
 });
 
-ACT['rep-span'] = el => { S.repSpan = Number(el.dataset.v) || 1; VIEWS[S.view === 'laporan' ? 'laporan' : 'rekap'].update(); };
+ACT['rep-span'] = el => { S.repSpan = Number(el.dataset.v) || 1; const vw = VIEWS[S.view]; if (vw && vw.update) vw.update(); };
 ACT['rep-period'] = el => { const R = repState(); R.period = el.dataset.v; R.anchor = startOfDay(new Date()); VIEWS.laporan.update(); };
 ACT['rep-shift'] = el => repShift('anchor', repState().period, Number(el.dataset.d));
 ACT['rep-xshift'] = el => repShift('xa', 'month', Number(el.dataset.d));

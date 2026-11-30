@@ -1,8 +1,8 @@
 {
- "version": "1.20.2",
- "build": 36,
- "date": "2026-11-26",
+ "version": "1.20.3",
+ "build": 37,
+ "date": "2026-11-30",
  "notes": [
-  "Halaman bayar teman gaya baru: pilih bulan yang dibayar, status tahunan atau bulanan tetap bisa dibuka, dan intro SaKu muncul setelah bukti terkirim. Pemilik mendapat menu notifikasi bukti bayar, pop up loading saat membuka bukti, dan halaman Patungan bergaya biru."
+  "Perbaikan: memilih Lama laporan di Analisis (Rincian) tidak lagi melempar ke Beranda."
  ]
 }
