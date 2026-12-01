@@ -1,8 +1,8 @@
 {
- "version": "1.23.3",
- "build": 46,
+ "version": "1.24.0",
+ "build": 47,
  "date": "2026-12-01",
  "notes": [
-  "Pembaruan tidak lagi tertahan cache server (alamat berkas memuat nomor build)."
+  "Patungan: bukti bayar yang diterima masuk ke rekening yang dipilih."
  ]
 }

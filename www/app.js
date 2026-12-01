@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.23.3', APP_BUILD = 46;
+const APP_VERSION = '1.24.0', APP_BUILD = 47;
 const CHANGELOG = [
+  { v: '1.24.0', d: '2026-12-01', items: ['Patungan: saat menerima bukti bayar teman, pilih rekening tujuan lebih dulu. Nominal yang diterima otomatis tercatat sebagai pemasukan ke rekening itu, sehingga saldo sesuai dengan uang yang benar-benar keluar dan masuk.'] },
   { v: '1.23.3', d: '2026-12-01', items: ['Perbaikan: pembaruan tidak lagi tertahan cache server. Alamat berkas aplikasi kini memuat nomor build sehingga tiap rilis langsung dipakai.'] },
   { v: '1.23.2', d: '2026-12-01', items: ['Perbaikan: daftar "Yang baru" dan nomor versi kini selalu sinkron (versi terbaru di urutan teratas, tanda "Versi ini" mengikuti versi yang berjalan).'] },
   { v: '1.23.1', d: '2026-12-01', items: ['Pembaruan aplikasi selalu memakai versi terbaru: cache lama dibuang otomatis, dan halaman dimuat ulang sendiri bila ada rilis baru.'] },
@@ -11800,7 +11801,7 @@ function ptCard(r) {
 function ptInbox() {
   const w = ((S.patInbox && S.patInbox.subs) || []).filter(x => x.st === 'wait').reverse();
   if (!w.length) return '';
-  return `<section class="card pt-inbox" aria-label="Bukti bayar dari teman"><h2 class="t">Menunggu konfirmasi <span class="stp lalu">${w.length}</span></h2><ul class="pt-in">${w.map(x => `<li><div class="pt-in-h"><b>${esc(x.nm)}</b><span>${esc(x.rn)} · ${esc(patLbls(x.ks))}</span><em>${fmtRp(x.amt)}</em></div>${x.note ? `<p class="pt-note">“${esc(x.note)}”</p>` : ''}<div class="pt-in-a"><button type="button" class="btn btn-ghost btn-sm" data-act="pt-sproof" data-id="${esc(x.id)}">Lihat bukti</button><input class="input" id="pt-n-${esc(x.id)}" maxlength="120" placeholder="Alasan jika ditolak (opsional)" aria-label="Alasan jika ditolak"><button type="button" class="btn btn-primary btn-sm" data-act="pt-ok" data-id="${esc(x.id)}">Terima</button><button type="button" class="btn btn-ghost btn-sm" data-act="pt-no" data-id="${esc(x.id)}">Tolak</button></div></li>`).join('')}</ul></section>`;
+  return `<section class="card pt-inbox" aria-label="Bukti bayar dari teman"><h2 class="t">Menunggu konfirmasi <span class="stp lalu">${w.length}</span></h2><ul class="pt-in">${w.map(x => `<li><div class="pt-in-h"><b>${esc(x.nm)}</b><span>${esc(x.rn)} · ${esc(patLbls(x.ks))}</span><em>${fmtRp(x.amt)}</em></div>${x.note ? `<p class="pt-note">“${esc(x.note)}”</p>` : ''}${ptAccPick(x)}<div class="pt-in-a"><button type="button" class="btn btn-ghost btn-sm" data-act="pt-sproof" data-id="${esc(x.id)}">Lihat bukti</button><input class="input" id="pt-n-${esc(x.id)}" maxlength="120" placeholder="Alasan jika ditolak (opsional)" aria-label="Alasan jika ditolak"><button type="button" class="btn btn-primary btn-sm" data-act="pt-ok" data-id="${esc(x.id)}">Terima</button><button type="button" class="btn btn-ghost btn-sm" data-act="pt-no" data-id="${esc(x.id)}">Tolak</button></div></li>`).join('')}</ul></section>`;
 }
 VIEWS.patungan = {
   update() {
@@ -11990,9 +11991,30 @@ async function ptMark(rid0, pe) {
   const c = planClean('patung', Object.assign({}, r, { pay, updatedAt: now }), now); if (c.err) { toast(c.err); return; }
   try { await planBase().collection('patung').doc(rid0).set(c.ok); toast(m.p.n + ' ditandai lunas'); } catch (e) { toast(dbErrMsg(e)); }
 }
+/* Bukti bayar yang diterima masuk ke rekening yang dipilih sebelum Terima (pemasukan "Reimburse & Ganti Biaya"), sehingga saldo sama dengan uang yang benar-benar keluar-masuk.
+   Id transaksi diturunkan dari id bukti: menekan Terima dua kali atau dari dua perangkat tidak menggandakan saldo. */
+function ptAccPick(x) {
+  const accs = accList(), def = payDefaultId();
+  if (!accs.length) return '';
+  return `<label class="pt-acc"><span>Masuk ke rekening</span><select class="input" id="pt-a-${esc(x.id)}" aria-label="Masuk ke rekening">${accs.map(a => `<option value="${esc(a.id)}"${a.id === def ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}<option value="">Tunai / Tanpa rekening</option></select></label>`;
+}
+function ptTxId(sid) { return ('pt' + String(sid || '').toLowerCase().replace(/[^a-z0-9]/g, '') + '00000000').slice(0, 32); }
 async function ptDecide(id, ok) {
-  const noteEl = $('#pt-n-' + id), note = noteEl ? noteEl.value : '';
-  try { const r = await api('pat.decide', { id, ok, note }); await patInboxLoad(true); toast(ok ? 'Pembayaran diterima' : 'Bukti ditolak. Teman bisa mengirim ulang.'); return r; }
+  const noteEl = $('#pt-n-' + id), note = noteEl ? noteEl.value : '', accEl = $('#pt-a-' + id), acc = accEl ? accEl.value : '';
+  const sub = ((S.patInbox && S.patInbox.subs) || []).filter(x => x.id === id)[0];
+  try {
+    const r = await api('pat.decide', { id, ok, note });
+    let miss = false;
+    if (ok && sub && r && r.st !== 'no' && Number(sub.amt) > 0) {
+      const now = new Date().toISOString(), d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const data = { type: 'in', amount: Math.round(sub.amt), cat: 'reimburse', date, note: ('Patungan ' + (sub.rn || '') + ' · ' + (sub.nm || '')).slice(0, 80), items: [], photo: null, createdAt: now, updatedAt: now, ref: { k: 'patung', id: String(sub.rid || '') } };
+      if (acc && accById(acc)) data.acc = acc;
+      try { await planBase().collection('tx').doc(ptTxId(id)).set(data); } catch (e) { miss = true; }
+    }
+    await patInboxLoad(true);
+    toast(!ok ? 'Bukti ditolak. Teman bisa mengirim ulang.' : miss ? 'Pembayaran diterima, tapi belum tercatat ke rekening. Catat manual sebagai pemasukan.' : 'Pembayaran diterima' + (acc && accById(acc) ? ' dan masuk ke ' + accLabel(acc) : ''));
+    return r;
+  }
   catch (e) { toast(e.userMessage || 'Gagal menyimpan keputusan'); }
 }
 Object.assign(ACT, {
