@@ -1,6 +1,6 @@
 # SaKu — aplikasi Android dan iOS
 
-Proyek ini membungkus aplikasi web SaKu (*Simpan, Anggaran, Keluar-masuk, Uang*) (edisi Firebase; konfigurasi Firebase diisi saat build dari variabel repositori, tidak disimpan di repo) menjadi aplikasi Android dan iOS memakai [Capacitor](https://capacitorjs.com). Satu isi aplikasi yang sama berjalan di web, Android, dan iOS.
+Proyek ini membungkus aplikasi web SaKu (*Simpan, Anggaran, Keluar-masuk, Uang*) (edisi server Domainesia: PHP + MySQL; alamat servernya dibaca dari `www/saku-config.js`) menjadi aplikasi Android dan iOS memakai [Capacitor](https://capacitorjs.com). Satu isi aplikasi yang sama berjalan di web, Android, dan iOS.
 
 > **Status:** proyek ini **belum pernah dikompilasi** oleh pembuatnya. Lingkungan tempat ia dibuat tidak punya Android SDK maupun Xcode. Yang sudah diuji hanyalah bagian web (termasuk mode aplikasi dengan Capacitor tiruan). Kalau build pertama gagal, salin pesan galatnya ke Claude supaya diperbaiki.
 
@@ -8,7 +8,7 @@ Proyek ini membungkus aplikasi web SaKu (*Simpan, Anggaran, Keluar-masuk, Uang*)
 
 | Berkas | Fungsi |
 |---|---|
-| `www/` | Aplikasi web yang akan dibungkus (hasil build edisi Firebase) |
+| `www/` | Aplikasi web yang akan dibungkus (edisi server Domainesia). `www/saku-config.js` berisi alamat server |
 | `capacitor.config.json` | Nama aplikasi (`SaKu`), ID paket (`id.saku.keuangan`), warna latar |
 | `assets/` | Logo SaKu: ikon (latar putih) dan layar pembuka terang/gelap, diubah otomatis ke semua ukuran |
 | `scripts/patch-native.sh` | Menambah izin kamera dan foto (untuk foto struk) ke proyek native |
@@ -89,3 +89,12 @@ Kode backend sudah ada tetapi tidak aktif sampai `TELEGRAM_BOT_TOKEN` diisi. Di 
 ## Patungan (edisi Netlify dan Supabase)
 
 Menu Rencana > Patungan: bayar langganan bersama (IndiHome, Netflix, dan lain-lain) lebih dulu, unggah bukti bayar Anda, lalu kirim tautan WhatsApp ke tiap teman. Teman membuka tautan tanpa masuk, mengunggah bukti transfer (boleh beberapa periode sekaligus), dan Anda menerima atau menolak. Fitur ini butuh server, jadi belum ada di edisi Firebase, statis, dan aplikasi HP.
+
+## Terhubung ke server Domainesia
+
+Aplikasi mobile membaca dan menulis data ke server SaKu di Domainesia (PHP + MySQL), bukan ke Firebase.
+
+- Alamat server ada di `www/saku-config.js` (bawaan `https://sakupribadi.web.id`). Untuk menggantinya tanpa mengubah berkas, isi variabel repositori **SAKU_API_URL** di GitHub: Settings → Secrets and variables → Actions → Variables. Harus berawalan `https://`.
+- Server mengizinkan aplikasi lewat CORS untuk asal `https://localhost` (Android), `capacitor://localhost` (iOS), dan alamat tambahan di `CORS_ORIGINS` pada `config.php`. Pakai `api.php` dari paket `saku-domainesia-php-v1.21.2` ke atas.
+- Akun dan data sama dengan versi web: masuk dengan akun yang ada di server.
+- **Masuk dengan Google** di aplikasi native: isi variabel **GOOGLE_WEB_CLIENT_ID** (Web Client ID yang sama dengan `GOOGLE_CLIENT_ID` di `config.php`). Untuk Android, tambahkan juga OAuth client tipe *Android* di Google Cloud dengan nama paket `id.saku.keuangan` dan SHA-1 kunci tanda tangan APK.

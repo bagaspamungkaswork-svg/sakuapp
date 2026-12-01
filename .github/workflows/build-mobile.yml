@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 40
     env:
       # Opsional: Web Client ID Google (dari Google Cloud / Firebase). Bila diisi, "Masuk dengan Google" native dipasang di APK dan
-      # ID-nya ditanam ke www/firebase-config.js. Kosong = APK dibangun persis seperti sebelumnya.
+      # ID itu sama dengan GOOGLE_CLIENT_ID di config.php server. Kosong = APK dibangun persis seperti sebelumnya.
       GOOGLE_WEB_CLIENT_ID: ${{ inputs.google_web_client_id || vars.GOOGLE_WEB_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v5
@@ -30,17 +30,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Buat www/firebase-config.js dari variabel repositori
+      - name: Tulis www/saku-config.js (alamat server)
         env:
-          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
-          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          SAKU_API_URL: ${{ vars.SAKU_API_URL }}
         run: |
-          # Berkas ini sengaja tidak disimpan di repositori. Diisi dari Settings > Secrets and variables > Actions > Variables.
-          if [ ! -f www/firebase-config.js ] && [ -n "${FIREBASE_API_KEY:-}" ] && [ -n "${FIREBASE_PROJECT_ID:-}" ]; then
-            node -e "require('fs').writeFileSync('www/firebase-config.js', 'window.CATAT_FIREBASE = ' + JSON.stringify({ apiKey: process.env.FIREBASE_API_KEY, projectId: process.env.FIREBASE_PROJECT_ID }) + ';\\n')"
-            echo "www/firebase-config.js dibuat dari variabel repositori"
-          fi
-          [ -f www/firebase-config.js ] || { echo '::warning::Tidak ada www/firebase-config.js dan variabel FIREBASE_API_KEY / FIREBASE_PROJECT_ID belum diisi; aplikasi akan meminta konfigurasi saat dibuka.'; echo 'window.CATAT_FIREBASE = null;' > www/firebase-config.js; }
+          # Bawaan: https://sakupribadi.web.id. Ganti lewat Settings > Secrets and variables > Actions > Variables > SAKU_API_URL.
+          url="${SAKU_API_URL:-https://sakupribadi.web.id}"
+          printf '%s' "$url" | grep -qE '^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$' || { echo "::error::SAKU_API_URL harus berbentuk https://domain-anda"; exit 1; }
+          url="${url%/}"
+          printf "window.SAKU_API_URL = '%s';\nwindow.SAKU_PUBLIC_URL = '%s';\n" "$url" "$url" > www/saku-config.js
+          echo "Server aplikasi: $url"
       - name: Periksa berkas proyek
         run: |
           ls -la
@@ -60,15 +59,6 @@ jobs:
           grep -q 'android.permission.CAMERA' "$f" || { echo "::error::Gagal menambah izin kamera"; exit 1; }
           if [ -n "${GOOGLE_WEB_CLIENT_ID:-}" ]; then
             if printf '%s' "$GOOGLE_WEB_CLIENT_ID" | grep -qE '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'; then
-              node -e "
-                const fs = require('fs'), f = 'www/firebase-config.js', id = process.env.GOOGLE_WEB_CLIENT_ID;
-                const w = {}; let cfg = null;
-                try { new Function('window', fs.readFileSync(f, 'utf8'))(w); cfg = w.CATAT_FIREBASE; } catch (e) { console.log('::warning::firebase-config.js tidak terbaca: ' + e.message); }
-                if (!cfg || typeof cfg !== 'object') { console.log('::warning::www/firebase-config.js tidak berisi konfigurasi Firebase; Google Client ID tidak ditanam'); process.exit(0); }
-                cfg.googleClientId = id;
-                fs.writeFileSync(f, 'window.CATAT_FIREBASE = ' + JSON.stringify(cfg) + ';\\n');
-                console.log('Google Client ID ditanam ke www/firebase-config.js');
-              "
               bash scripts/patch-google-native.sh android || echo "::warning::Google native gagal dipasang; aplikasi dibangun tanpa tombol Google native."
             else
               echo "::warning::GOOGLE_WEB_CLIENT_ID bentuknya tidak dikenali (harus berakhiran .apps.googleusercontent.com); diabaikan."
