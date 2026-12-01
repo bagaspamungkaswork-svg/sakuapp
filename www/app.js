@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.21.0', APP_BUILD = 38;
+const APP_VERSION = '1.21.1', APP_BUILD = 39;
 const CHANGELOG = [
+  { v: '1.21.1', d: '2026-12-01', items: ["Halaman tagihan teman: saat menekan \"Lihat bukti bayar\" kini muncul popup loading, dengan tombol Batal dan Coba lagi bila gagal."] },
   { v: '1.21.0', d: '2026-11-30', items: ["Tampilan baru: latar krem, indigo dan limau, huruf Bricolage Grotesque, maskot SaKu di halaman masuk, sambutan, dan keadaan kosong. Hero Beranda lebih berwarna dan mode gelap ikut disesuaikan."] },
   { v: '1.20.3', d: '2026-11-30', items: ["Perbaikan: memilih Lama laporan di Analisis (Rincian) tidak lagi melempar ke Beranda."] },
   { v: '1.20.2', d: '2026-11-26', items: ["Halaman bayar teman gaya baru: pilih bulan yang dibayar, status tahunan atau bulanan tetap bisa dibuka, dan intro SaKu muncul setelah bukti terkirim. Pemilik mendapat menu notifikasi bukti bayar, pop up loading saat membuka bukti, dan halaman Patungan bergaya biru."] },
@@ -11651,7 +11652,7 @@ function patLdHide() { const x = $('#pt-ld'); if (x) x.remove(); }
 function patLdShow(s, err) {
   patLdHide();
   const el = document.createElement('div'); el.id = 'pt-ld'; el.className = 'pld'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', err ? 'Bukti gagal dimuat' : 'Membuka bukti bayar'); el.setAttribute('aria-busy', err ? 'false' : 'true');
-  const who = s && s.nm ? 'Bukti dari ' + s.nm + (s.amt ? ' · ' + fmtRp(s.amt) : '') : 'Bukti dari teman';
+  const who = s && s.who ? s.who : s && s.nm ? 'Bukti dari ' + s.nm + (s.amt ? ' · ' + fmtRp(s.amt) : '') : 'Bukti dari teman';
   el.innerHTML = err
     ? `<div class="pld-b"><span class="pld-x" aria-hidden="true">!</span><div><b>Gagal memuat bukti</b><p>${esc(err)}</p></div><div class="pld-r"><button type="button" class="btn btn-ghost" data-act="pld-cancel">Tutup</button><button type="button" class="btn btn-primary" data-act="pld-retry">Coba lagi</button></div></div>`
     : `<div class="pld-b"><span class="pld-sp" role="img" aria-label="Memuat"></span><div><b>Membuka bukti bayar</b><p>${esc(who)}</p></div><div class="pld-sk" aria-hidden="true"></div><div class="pld-in" aria-hidden="true"><i></i></div><p class="pld-n">Foto dimuat dengan aman, sebentar ya.</p><button type="button" class="btn btn-ghost" data-act="pld-cancel">Batal</button></div>`;
@@ -11975,7 +11976,13 @@ Object.assign(ACT, {
   'bw-sv'(el) { S.bw.sv = el.dataset.v === 'm' ? 'm' : 'y'; bwPaint(); },
   'bw-yr'(el) { const P = S.bw, ys = Array.from(new Set(P.d.mo.map(x => x.k.slice(0, 4)))).sort(), i = ys.indexOf(P.yr) + (Number(el.dataset.d) || 0); if (i >= 0 && i < ys.length) { P.yr = ys[i]; bwPaint(); } },
   'bw-copy'(el) { const a = S.bw.d.accts[Number(el.dataset.i)]; if (!a) return; try { navigator.clipboard.writeText(a.no).then(() => toast('Nomor rekening disalin'), () => toast('Salin manual nomor rekening')); } catch (e) { toast('Salin manual nomor rekening'); } },
-  'bw-proof'(el) { api('pat.proof', { t: S.bw.t, k: el.dataset.k }).then(x => { if (x.data) patImgOpen(x.data, 'Bukti bayar ' + S.bw.d.owner); else toast('Bukti tidak tersedia'); }).catch(e => toast(e.userMessage || 'Bukti tidak tersedia')); },
+  'bw-proof'(el) {
+    const k = el.dataset.k, s = { who: 'Bukti bayar ' + S.bw.d.owner + ' · ' + patLbl(k) }, tok = ++patLdTok, t0 = Date.now();
+    patLdShow(s); S.pldRetry = () => ACT['bw-proof'](el);
+    const later = fn => setTimeout(() => { if (tok === patLdTok) fn(); }, Math.max(0, 450 - (Date.now() - t0)));
+    api('pat.proof', { t: S.bw.t, k }).then(x => later(() => { if (x.data) { patLdHide(); patImgOpen(x.data, 'Bukti bayar ' + S.bw.d.owner); } else patLdShow(s, 'Bukti tidak tersedia.'); }))
+      .catch(e => later(() => patLdShow(s, e.userMessage || 'Bukti tidak bisa dimuat. Periksa koneksi Anda.')));
+  },
   async 'bw-send'(el) {
     const P = S.bw, er = $('#bw-err'); if (!P.sel.length || !P.img || el.disabled) return;
     el.disabled = true; el.textContent = 'Mengirim…'; if (er) er.hidden = true;
