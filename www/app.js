@@ -2,8 +2,14 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.21.2', APP_BUILD = 40;
+const APP_VERSION = '1.23.3', APP_BUILD = 46;
 const CHANGELOG = [
+  { v: '1.23.3', d: '2026-12-01', items: ['Perbaikan: pembaruan tidak lagi tertahan cache server. Alamat berkas aplikasi kini memuat nomor build sehingga tiap rilis langsung dipakai.'] },
+  { v: '1.23.2', d: '2026-12-01', items: ['Perbaikan: daftar "Yang baru" dan nomor versi kini selalu sinkron (versi terbaru di urutan teratas, tanda "Versi ini" mengikuti versi yang berjalan).'] },
+  { v: '1.23.1', d: '2026-12-01', items: ['Pembaruan aplikasi selalu memakai versi terbaru: cache lama dibuang otomatis, dan halaman dimuat ulang sendiri bila ada rilis baru.'] },
+  { v: '1.23.0', d: '2026-12-01', items: ['Tampilan baru bertema Langit Pagi: biru langit ke krem hangat dengan sudut lebih bulat.','Intro Fajar: langit berganti dari malam ke pagi, matahari terbit, maskot jatuh. Di mode gelap matahari diganti bulan dan bintang.','Laporan Excel kini bisa dipilih lama periodenya: 1 bulan, 3 bulan, 6 bulan, 1 tahun, 2 tahun, 3 tahun, atau seluruh data.','Bot Telegram: catat lewat chat, pengingat berulang, tanya jawab soal catatan, dan PIN opsional.'] },
+  { v: '1.22.1', d: '2026-12-01', items: ['Perbaikan: pembaruan bot Telegram kini jalan di PHP versi lama (7.4 sampai 8.1) dan tidak lagi menyebabkan layar "Server tidak terjangkau".'] },
+  { v: '1.22.0', d: '2026-12-01', items: ['Bot Telegram aktif: catat dengan mengirim pesan, buat pengingat (sekali, harian, mingguan, bulanan) dengan tombol Selesai dan Tunda, tanya jawab soal catatan sendiri, dan ringkasan harian pukul 21.00. Tiap akun terhubung sendiri lewat kode sekali pakai di Pengaturan.'] },
   { v: '1.21.2', d: '2026-12-01', items: ["Patungan: bukti bayar Anda ke penyedia kini bisa dipakai untuk beberapa periode sekaligus (misalnya Agustus sampai Desember), atau diunggah per bulan."] },
   { v: '1.21.1', d: '2026-12-01', items: ["Halaman tagihan teman: saat menekan \"Lihat bukti bayar\" kini muncul popup loading, dengan tombol Batal dan Coba lagi bila gagal."] },
   { v: '1.21.0', d: '2026-11-30', items: ["Tampilan baru: latar krem, indigo dan limau, huruf Bricolage Grotesque, maskot SaKu di halaman masuk, sambutan, dan keadaan kosong. Hero Beranda lebih berwarna dan mode gelap ikut disesuaikan."] },
@@ -45,6 +51,8 @@ const CHANGELOG = [
   { v: '1.6.0', d: '2026-11-16', items: ['Catat dengan suara: ucapkan transaksi, formulir terisi otomatis', 'Tanya SaKu: asisten keuangan interaktif dari data Anda sendiri', 'Menu Laporan terpisah: unduh PDF, Excel, dan CSV dengan pilihan periode', 'Nomor versi tampil di bagian bawah aplikasi'] },
   { v: '1.5.0', d: '2026-11-16', items: ['Laporan PDF dan Excel baru dengan logo SaKu, kesehatan keuangan, persentase pemakaian rekening, budget kategori, dan rencana', 'Budget per Kategori sebagai pecahan dari batas pengeluaran', 'Teman: kode teman dan berbagi data hanya-baca', 'Nomor versi dan riwayat perubahan di Pengaturan'] }
 ];
+const verKey = v => String(v).split('.').map(n => parseInt(n, 10) || 0);
+CHANGELOG.sort((a, b) => { const x = verKey(a.v), y = verKey(b.v); return (y[0] - x[0]) || (y[1] - x[1]) || (y[2] - x[2]); });   // terbaru di indeks 0, apa pun urutan penulisan
 const DEFAULT_PW = 'catatuang123';
 const MIN_PW = 5;
 const SALT = 'catatuang::';
@@ -1874,13 +1882,21 @@ function xlsxModel(list, A, meta) {
   if (meta.settings) setCycleDay(meta.settings.budgetDay);
   const now = meta.now || new Date(), cr = cycleOf(A), ymk = cycleKey(cr), c0 = ymd(cr.start), c1 = ymd(cr.end);
   const monthItems = list.filter(t => t.date >= c0 && t.date <= c1 && !isXfer(t));
-  const cmp = compareModel(list, A, now), months = monthsModel(list, A, 12);
-  const outRows = catTotals(monthItems, 'out'), inRows = catTotals(monthItems, 'in'), allRows = catTotals(list, 'out');
+  /* Periode laporan: meta.span = jumlah bulan yang berakhir di bulan A (1 = satu bulan, seperti sebelumnya), 0 = seluruh data. */
+  let nSp = Number(meta.span) || 0;
+  if (meta.span === undefined || meta.span === 1) nSp = 1;
+  else if (!nSp) { const first = list.reduce((m, t) => (t.date && t.date < m ? t.date : m), c0), f = cycleOf(parseYmd(first)); nSp = Math.max(1, Math.min(120, (cr.start.getFullYear() - f.start.getFullYear()) * 12 + cr.start.getMonth() - f.start.getMonth() + 1)); }
+  const cmp = compareModel(list, A, now), months = monthsModel(list, A, nSp > 1 ? nSp : 12);
+  const rs = nSp > 1 ? months[0].key && ymd(cycleStart(cr.start.getFullYear(), cr.start.getMonth() - (nSp - 1), CYCLE.day)) : c0;
+  const pItems = nSp > 1 ? list.filter(t => t.date >= rs && t.date <= c1 && !isXfer(t)) : monthItems;
+  const monthName = CYCLE.day === 1 ? MONTHS[A.getMonth()] + ' ' + A.getFullYear() : cycleName(cr, true);
+  const plabel = nSp > 1 ? months[0].full + ' – ' + months[months.length - 1].full : monthName;
+  const outRows = catTotals(pItems, 'out'), inRows = catTotals(pItems, 'in'), allRows = catTotals(list, 'out');
   const dinc = new Array(cmp.dc + 1).fill(0);
   monthItems.forEach(t => { if (t.type === 'in') dinc[dayDiff(cr.start, parseYmd(t.date)) + 1] += Number(t.amount) || 0; });
   const dow = [0, 0, 0, 0, 0, 0, 0], dowN = [0, 0, 0, 0, 0, 0, 0];
   list.forEach(t => { if (t.type === 'out' && !isXfer(t)) { const i = (parseYmd(t.date).getDay() + 6) % 7; dow[i] += Number(t.amount) || 0; dowN[i]++; } });
-  return { user: meta.user || '', now, A, ymk, label: CYCLE.day === 1 ? MONTHS[A.getMonth()] + ' ' + A.getFullYear() : cycleName(cr, true), short: CYCLE.day === 1 ? MONTHS_S[A.getMonth()] : cycleName(cr, false), monthItems, cmp, months, outRows, inRows, allRows, dinc, dow, dowN, tin: sumType(monthItems, 'in'), tout: sumType(monthItems, 'out'), fund: fundOf(list), cap: meta.settings ? Number(meta.settings.budget) || 0 : 0, x: reportExtra(list, A, meta, c0, c1), health: reportHealth(monthItems, sumType(monthItems, 'in'), sumType(monthItems, 'out'), cr, now), list: list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.createdAt || '').localeCompare(String(a.createdAt || '')))) };
+  return { user: meta.user || '', now, A, ymk, label: monthName, plabel, nSp, pItems, short: CYCLE.day === 1 ? MONTHS_S[A.getMonth()] : cycleName(cr, false), monthItems, cmp, months, outRows, inRows, allRows, dinc, dow, dowN, tin: sumType(pItems, 'in'), tout: sumType(pItems, 'out'), fund: fundOf(list), cap: meta.settings ? Number(meta.settings.budget) || 0 : 0, x: reportExtra(list, A, meta, rs, c1), health: reportHealth(monthItems, sumType(monthItems, 'in'), sumType(monthItems, 'out'), cr, now), list: list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.createdAt || '').localeCompare(String(a.createdAt || '')))) };
 }
 
 function buildXlsx(X) {
@@ -1900,7 +1916,7 @@ function buildXlsx(X) {
     mo.put(r, 1, m.label, XS.txt).put(r, 2, m.in, XS.money).put(r, 3, m.out, XS.money).put(r, 4, m.net, XS.moneyNeg, 'B' + r + '-C' + r).put(r, 5, m.saldo, XS.moneyNeg, i ? 'E' + (r - 1) + '+D' + r + '+F' + r : null).put(r, 6, m.xf, XS.moneyNeg).put(r, 7, m.in > 0 ? m.net / m.in : 0, XS.pct, 'IF(B' + r + '>0,D' + r + '/B' + r + ',0)');
   });
   const mt = X.months.length + 2, sum = k => X.months.reduce((s, m) => s + m[k], 0);
-  mo.put(mt, 1, 'Total 12 bulan', XS.totL).put(mt, 2, sum('in'), XS.totM, 'SUM(B2:B' + (mt - 1) + ')').put(mt, 3, sum('out'), XS.totM, 'SUM(C2:C' + (mt - 1) + ')').put(mt, 4, sum('in') - sum('out'), XS.totM, 'B' + mt + '-C' + mt).put(mt, 5, null, XS.totL).put(mt, 6, sum('xf'), XS.totM, 'SUM(F2:F' + (mt - 1) + ')').put(mt, 7, sum('in') > 0 ? (sum('in') - sum('out')) / sum('in') : 0, XS.totP, 'IF(B' + mt + '>0,D' + mt + '/B' + mt + ',0)');
+  mo.put(mt, 1, 'Total ' + X.months.length + ' bulan', XS.totL).put(mt, 2, sum('in'), XS.totM, 'SUM(B2:B' + (mt - 1) + ')').put(mt, 3, sum('out'), XS.totM, 'SUM(C2:C' + (mt - 1) + ')').put(mt, 4, sum('in') - sum('out'), XS.totM, 'B' + mt + '-C' + mt).put(mt, 5, null, XS.totL).put(mt, 6, sum('xf'), XS.totM, 'SUM(F2:F' + (mt - 1) + ')').put(mt, 7, sum('in') > 0 ? (sum('in') - sum('out')) / sum('in') : 0, XS.totP, 'IF(B' + mt + '>0,D' + mt + '/B' + mt + ',0)');
   mo.put(mt + 2, 1, 'Saldo akhir = saldo bulan sebelumnya + selisih + setor/tarik simpanan (setoran mengurangi saldo, penarikan menambahnya; keduanya bukan pengeluaran atau pemasukan).', XS.note);
 
   /* --- Rekap Kategori: No, Kategori, Rupiah Pengeluaran, Persentase Pengeluaran terhadap Total (periode yang dipilih, semua kategori) --- */
@@ -1909,7 +1925,7 @@ function buildXlsx(X) {
   const rr0 = X.outRows.length ? X.outRows.map(r => [catOf(r.id).label, r.v]) : [['(belum ada pengeluaran)', 0]], rt = rr0.length + 2, rtot = rr0.reduce((a, r) => a + r[1], 0);
   rr0.forEach((r, i) => { const rw = i + 2; rek.put(rw, 1, X.outRows.length ? i + 1 : null, XS.int).put(rw, 2, r[0], XS.txt).put(rw, 3, r[1], XS.money).put(rw, 4, rtot > 0 ? r[1] / rtot : 0, XS.pct, 'IF($C$' + rt + '>0,C' + rw + '/$C$' + rt + ',0)'); });
   rek.put(rt, 1, null, XS.totL).put(rt, 2, 'Total', XS.totL).put(rt, 3, rtot, XS.totM, 'SUM(C2:C' + (rt - 1) + ')').put(rt, 4, rtot > 0 ? 1 : 0, XS.totP, 'IF(C' + rt + '>0,1,0)');
-  rek.put(rt + 2, 1, 'Periode: ' + X.label + '. Urut dari pengeluaran terbesar. Setoran dan penarikan simpanan tidak dihitung sebagai pengeluaran.', XS.note);
+  rek.put(rt + 2, 1, 'Periode: ' + X.plabel + '. Urut dari pengeluaran terbesar. Setoran dan penarikan simpanan tidak dihitung sebagai pengeluaran.', XS.note);
 
   /* --- Kategori --- */
   kat.cols = [[1, 1, 28], [2, 2, 17], [3, 3, 10], [4, 4, 3], [5, 5, 28], [6, 6, 17], [7, 7, 10], [8, 8, 3], [9, 9, 28], [10, 10, 17], [11, 11, 10]];
@@ -1924,9 +1940,9 @@ function buildXlsx(X) {
   };
   kat.rowH[1] = 26;
   const pieTot = pieRows.reduce((s, r) => s + r[1], 0);
-  block(1, 'Pengeluaran ' + X.label, pieRows, pieTot);
+  block(1, 'Pengeluaran ' + X.plabel, pieRows, pieTot);
   const inList = X.inRows.map(r => [catOf(r.id).label, r.v]); if (!inList.length) inList.push(['(belum ada pemasukan)', 0]);
-  block(5, 'Pemasukan ' + X.label, inList, inList.reduce((s, r) => s + r[1], 0));
+  block(5, 'Pemasukan ' + X.plabel, inList, inList.reduce((s, r) => s + r[1], 0));
   const allList = X.allRows.map(r => [catOf(r.id).label, r.v]); if (!allList.length) allList.push(['(belum ada pengeluaran)', 0]);
   block(9, 'Pengeluaran seluruh data', allList, allList.reduce((s, r) => s + r[1], 0));
 
@@ -2009,9 +2025,9 @@ function buildXlsx(X) {
   /* --- Ringkasan --- */
   dash.cols = [[1, 3, 9.3], [4, 4, 2.2], [5, 7, 9.3], [8, 8, 2.2], [9, 11, 9.3], [12, 12, 2.2], [13, 15, 9.3]];
   dash.pics.push({ a: [0, 0], w: 200 }); dash.merge(1, 5, 2, 15, XS.banner); dash.put(1, 5, 'Laporan Keuangan', XS.banner); dash.rowH[1] = 24; dash.rowH[2] = 24;
-  dash.merge(3, 5, 3, 15, XS.sub); dash.put(3, 5, 'SaKu v' + APP_VERSION + '  ·  ' + X.user + '  ·  Bulan laporan: ' + ML + '  ·  Dibuat ' + fmtDateLong(X.now), XS.sub); dash.rowH[3] = 22; dash.rowH[4] = 6; dash.merge(4, 1, 4, 15, XS.stripe); dash.put(4, 1, null, XS.stripe); dash.rowH[1] = 26; dash.rowH[2] = 26;
+  dash.merge(3, 5, 3, 15, XS.sub); dash.put(3, 5, 'SaKu v' + APP_VERSION + '  ·  ' + X.user + '  ·  ' + (X.nSp > 1 ? 'Periode laporan: ' + X.plabel : 'Bulan laporan: ' + ML) + '  ·  Dibuat ' + fmtDateLong(X.now), XS.sub); dash.rowH[3] = 22; dash.rowH[4] = 6; dash.merge(4, 1, 4, 15, XS.stripe); dash.put(4, 1, null, XS.stripe); dash.rowH[1] = 26; dash.rowH[2] = 26;
   const net = X.tin - X.tout, dText = C.pct == null ? 'Belum ada pembanding' : (C.pct >= 0 ? 'Naik ' : 'Turun ') + fmtPct(Math.abs(C.pct)) + ' vs ' + C.prevShort + (C.isCurrent ? ' (s.d. tgl ' + C.upto + ')' : '');
-  const cards = [[1, 'Pemasukan ' + X.short, X.tin, XS.kVal, X.monthItems.filter(t => t.type === 'in').length + ' catatan'], [5, 'Pengeluaran ' + X.short, X.tout, XS.kVal, dText], [9, 'Selisih bulan ini', net, XS.kValNeg, net >= 0 ? 'Surplus' + (X.tin > 0 ? ' ' + fmtPct(net / X.tin * 100) + ' dari pemasukan' : '') : 'Defisit, pengeluaran melebihi pemasukan'], [13, 'Saldo keseluruhan', X.fund.saldo, XS.kValNeg, 'Dari semua catatan']];
+  const cards = [[1, 'Pemasukan ' + (X.nSp > 1 ? X.nSp + ' bulan' : X.short), X.tin, XS.kVal, X.pItems.filter(t => t.type === 'in').length + ' catatan'], [5, 'Pengeluaran ' + (X.nSp > 1 ? X.nSp + ' bulan' : X.short), X.tout, XS.kVal, X.nSp > 1 ? 'Rata-rata ' + fmtRp(Math.round(X.tout / X.nSp)) + ' per bulan' : dText], [9, X.nSp > 1 ? 'Selisih periode ini' : 'Selisih bulan ini', net, XS.kValNeg, net >= 0 ? 'Surplus' + (X.tin > 0 ? ' ' + fmtPct(net / X.tin * 100) + ' dari pemasukan' : '') : 'Defisit, pengeluaran melebihi pemasukan'], [13, 'Saldo keseluruhan', X.fund.saldo, XS.kValNeg, 'Dari semua catatan']];
   cards.forEach(cd => {
     dash.merge(5, cd[0], 5, cd[0] + 2, XS.kLab); dash.put(5, cd[0], cd[1].toUpperCase(), XS.kLab);
     dash.merge(6, cd[0], 6, cd[0] + 2, cd[3]); dash.put(6, cd[0], cd[2], cd[3]);
@@ -2036,10 +2052,10 @@ function buildXlsx(X) {
   const dayL = []; for (let d = 1; d <= C.N; d++) dayL.push(String(addDays(C.cs, d - 1).getDate()));
   const pieColors = pieRows.map((r, i) => (i === 8 || (restOut > 0 && i === pieRows.length - 1)) ? '98A69E' : LINE_PAL[i % 8]);
   const defs = [
-    { type: 'bar', title: 'Pemasukan vs pengeluaran per bulan', catRef: rng('Bulanan', 'A', 2, mN), cats: labels, series: [{ name: 'Pemasukan', nameRef: 'Bulanan!$B$1', valRef: rng('Bulanan', 'B', 2, mN), vals: X.months.map(m => m.in), color: '1E9E78' }, { name: 'Pengeluaran', nameRef: 'Bulanan!$C$1', valRef: rng('Bulanan', 'C', 2, mN), vals: X.months.map(m => m.out), color: 'E0584F' }] },
-    { type: 'doughnut', title: 'Pengeluaran per kategori – ' + ML, catRef: catCol('A', pieRows.length), cats: pieNames, labels: 'pct', series: [{ name: 'Pengeluaran', nameRef: 'Kategori!$B$1', valRef: rng('Kategori', 'B', 2, pieRows.length + 1), vals: pieVals, ptColors: pieColors }] },
+    { type: 'bar', title: X.nSp > 1 ? 'Pemasukan vs pengeluaran, ' + X.nSp + ' bulan' : 'Pemasukan vs pengeluaran per bulan', catRef: rng('Bulanan', 'A', 2, mN), cats: labels, series: [{ name: 'Pemasukan', nameRef: 'Bulanan!$B$1', valRef: rng('Bulanan', 'B', 2, mN), vals: X.months.map(m => m.in), color: '1E9E78' }, { name: 'Pengeluaran', nameRef: 'Bulanan!$C$1', valRef: rng('Bulanan', 'C', 2, mN), vals: X.months.map(m => m.out), color: 'E0584F' }] },
+    { type: 'doughnut', title: 'Pengeluaran per kategori – ' + X.plabel, catRef: catCol('A', pieRows.length), cats: pieNames, labels: 'pct', series: [{ name: 'Pengeluaran', nameRef: 'Kategori!$B$1', valRef: rng('Kategori', 'B', 2, pieRows.length + 1), vals: pieVals, ptColors: pieColors }] },
     { type: 'line', title: 'Pengeluaran ' + C.curLabel + ' vs ' + C.prevLabel + ' (kumulatif)', catRef: rng('Harian', 'A', 2, HN), cats: dayL, tickSkip: 2, series: [{ name: 'Kumulatif ' + C.prevLabel, nameRef: 'Harian!$E$1', valRef: rng('Harian', 'E', 2, HN), vals: C.prev.concat(new Array(C.N - C.pdim).fill(null)), color: '62728A', dash: 1, w: 22225 }, { name: 'Kumulatif ' + C.curLabel, nameRef: 'Harian!$D$1', valRef: rng('Harian', 'D', 2, HN), vals: C.cur.concat(new Array(C.N - C.dc).fill(null)), color: 'E0584F', w: 34925 }] },
-    { type: 'bar', horizontal: true, title: 'Sumber pemasukan – ' + ML, catRef: catCol('E', inList.length), cats: inList.map(r => r[0]), legend: false, labels: 'val', series: [{ name: 'Pemasukan', nameRef: 'Kategori!$F$1', valRef: rng('Kategori', 'F', 2, inList.length + 1), vals: inList.map(r => r[1]), color: '1E9E78' }] },
+    { type: 'bar', horizontal: true, title: 'Sumber pemasukan – ' + X.plabel, catRef: catCol('E', inList.length), cats: inList.map(r => r[0]), legend: false, labels: 'val', series: [{ name: 'Pemasukan', nameRef: 'Kategori!$F$1', valRef: rng('Kategori', 'F', 2, inList.length + 1), vals: inList.map(r => r[1]), color: '1E9E78' }] },
     { type: 'bar', title: 'Pengeluaran harian – ' + ML, catRef: rng('Harian', 'A', 2, C.dc + 1), cats: dayL.slice(0, C.dc), legend: false, gap: 40, tickSkip: 2, series: [{ name: 'Pengeluaran', nameRef: 'Harian!$B$1', valRef: rng('Harian', 'B', 2, C.dc + 1), vals: C.dcur.slice(1), color: 'E0584F' }] },
     { type: 'bar', title: 'Pengeluaran per hari dalam seminggu', catRef: rng('Harian', 'G', 2, 8), cats: [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]), legend: false, series: [{ name: 'Total pengeluaran', nameRef: 'Harian!$H$1', valRef: rng('Harian', 'H', 2, 8), vals: X.dow, color: '2A78D6' }] },
     { type: 'line', title: 'Saldo akhir per bulan', catRef: rng('Bulanan', 'A', 2, mN), cats: labels, legend: false, series: [{ name: 'Saldo akhir', nameRef: 'Bulanan!$E$1', valRef: rng('Bulanan', 'E', 2, mN), vals: X.months.map(m => m.saldo), color: '2A78D6', marker: 1 }] },
@@ -2175,6 +2191,7 @@ function showTip2(h) {
 }
 
 /* ---------- Laporan beberapa periode (6 bulan sampai 3 tahun) ---------- */
+const XSPANS = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun'], [24, '2 tahun'], [36, '3 tahun'], [0, 'Semua']];
 const REP_SPANS = [[1, '1 periode'], [6, '6 bulan'], [12, '1 tahun'], [24, '2 tahun'], [36, '3 tahun']];
 const spanName = n => (n === 6 ? '6 BULAN' : n === 12 ? '1 TAHUN' : n === 24 ? '2 TAHUN' : n === 36 ? '3 TAHUN' : n + ' PERIODE');
 function rangeModel(list, A, n, meta) {
@@ -2342,8 +2359,8 @@ async function exportPdf() {
 async function exportXlsx() {
   if (S.busy.xlsx) return; S.busy.xlsx = true;
   try {
-    const now = new Date(), A0 = S.view === 'laporan' && S.rep ? S.rep.xa : S.anchor, A = A0 > now ? now : A0, X = xlsxModel(S.tx, A, { user: me().name, now, settings: S.settings, accts: accList(), plan: S.plan });
-    await saveFile('saku-' + slugF(me().name) + '-' + X.ymk + '.xlsx', buildXlsx(X));
+    const now = new Date(), A0 = S.view === 'laporan' && S.rep ? S.rep.xa : S.anchor, A = A0 > now ? now : A0, sp = S.view === 'laporan' ? (S.xSpan === undefined ? 1 : S.xSpan) : 1, X = xlsxModel(S.tx, A, { user: me().name, now, settings: S.settings, accts: accList(), plan: S.plan, span: sp });
+    await saveFile('saku-' + slugF(me().name) + '-' + (X.nSp > 1 ? (sp ? X.nSp + '-bulan-' : 'semua-') : '') + X.ymk + '.xlsx', buildXlsx(X));
   } catch (e) { toast('File Excel gagal dibuat.'); }
   S.busy.xlsx = false;
 }
@@ -6507,6 +6524,50 @@ const I18N_EN = {
   "Seluruh batas sudah dibagi.": "The whole limit is already assigned.",
   "Seluruh catatan dengan 8 grafik dan rumus, plus lembar Transaksi, Rekening, Budget Kategori, dan Rencana. Pilih bulan yang menjadi sorotan laporan.": "All entries with 8 charts and formulas, plus Transactions, Accounts, Category Budget, and Plans sheets. Choose the month the report highlights.",
   "Semua": "All",
+  "Perbaikan: pembaruan tidak lagi tertahan cache server. Alamat berkas aplikasi kini memuat nomor build sehingga tiap rilis langsung dipakai.": "Fix: updates are no longer held back by the server cache. The app file address now includes the build number so every release is used right away.",
+  "Perbaikan: daftar \"Yang baru\" dan nomor versi kini selalu sinkron (versi terbaru di urutan teratas, tanda \"Versi ini\" mengikuti versi yang berjalan).": "Fix: the \"What's new\" list and the version number are now always in sync (newest version on top, the \"This version\" tag follows the running version).",
+  "Pembaruan aplikasi selalu memakai versi terbaru: cache lama dibuang otomatis, dan halaman dimuat ulang sendiri bila ada rilis baru.": "App updates always use the latest version: old caches are discarded automatically, and the page reloads itself when a new release is available.",
+  "Versi baru terpasang. Memuat ulang...": "New version installed. Reloading...",
+  "Versi baru terpasang. Muat ulang halaman untuk memakainya.": "New version installed. Reload the page to use it.",
+  "Tampilan baru bertema Langit Pagi: biru langit ke krem hangat dengan sudut lebih bulat.": "New Sky Morning theme: sky blue to warm cream with rounder corners.",
+  "Intro Fajar: langit berganti dari malam ke pagi, matahari terbit, maskot jatuh. Di mode gelap matahari diganti bulan dan bintang.": "Dawn intro: the sky turns from night to morning, the sun rises, the mascot drops in. In dark mode the sun is replaced by a moon and stars.",
+  "Laporan Excel kini bisa dipilih lama periodenya: 1 bulan, 3 bulan, 6 bulan, 1 tahun, 2 tahun, 3 tahun, atau seluruh data.": "The Excel report length is now selectable: 1 month, 3 months, 6 months, 1 year, 2 years, 3 years, or all data.",
+  "Bot Telegram: catat lewat chat, pengingat berulang, tanya jawab soal catatan, dan PIN opsional.": "Telegram bot: record by chat, repeating reminders, Q&A about your records, and an optional PIN.",
+  "Perbaikan: pembaruan bot Telegram kini jalan di PHP versi lama (7.4 sampai 8.1) dan tidak lagi menyebabkan layar \"Server tidak terjangkau\".": "Fix: the Telegram bot update now runs on older PHP (7.4 to 8.1) and no longer causes the \"Server unreachable\" screen.",
+  "Langit Pagi,": "Sky Morning,",
+  "lebih segar": "fresher",
+  "Biru langit ke krem hangat dengan sudut lebih bulat, plus intro Fajar saat aplikasi dibuka. Di mode gelap, matahari berganti bulan.": "Sky blue to warm cream with rounder corners, plus a Dawn intro when the app opens. In dark mode the sun becomes a moon.",
+  "Excel sesuai": "Excel for your",
+  "periode Anda": "chosen period",
+  "Di menu Laporan, pilih lama laporan Excel: 1 bulan, 6 bulan, 1 tahun, 3 tahun, atau seluruh data, seperti laporan PDF.": "In the Reports menu, pick the Excel report length: 1 month, 6 months, 1 year, 3 years, or all data, just like the PDF report.",
+  "Lanjut": "Next",
+  "Perubahan 3": "Change 3",
+  "Catat lewat": "Record via",
+  "Kirim \"makan siang 35rb\" ke bot, pasang pengingat, atau tanya \"berapa pengeluaran bulan ini?\". Klik Pengaturan lalu Bot Telegram untuk menghubungkan akun Anda.": "Send \"makan siang 35rb\" to the bot, set reminders, or ask \"how much did I spend this month?\". Click Settings, then Telegram Bot, to link your account.",
+  "Kirim \"makan siang 35rb\" ke bot, pasang pengingat, atau tanya \"berapa pengeluaran bulan ini?\". Ketuk Pengaturan lalu Bot Telegram untuk menghubungkan akun Anda.": "Send \"makan siang 35rb\" to the bot, set reminders, or ask \"how much did I spend this month?\". Tap Settings, then Telegram Bot, to link your account.",
+  "Kirim \"makan siang 35rb\" ke bot, pasang pengingat, atau tanya \"berapa pengeluaran bulan ini?\". Klik Pengaturan lalu Bot Telegram untuk menghubungkan akun Anda. Administrator memasang bot di kartu yang sama.": "Send \"makan siang 35rb\" to the bot, set reminders, or ask \"how much did I spend this month?\". Click Settings, then Telegram Bot, to link your account. Administrators set up the bot on the same card.",
+  "Kirim \"makan siang 35rb\" ke bot, pasang pengingat, atau tanya \"berapa pengeluaran bulan ini?\". Ketuk Pengaturan lalu Bot Telegram untuk menghubungkan akun Anda. Administrator memasang bot di kartu yang sama.": "Send \"makan siang 35rb\" to the bot, set reminders, or ask \"how much did I spend this month?\". Tap Settings, then Telegram Bot, to link your account. Administrators set up the bot on the same card.",
+  "Laporan Excel": "Excel report",
+  "Periode": "Period",
+  "Bot Telegram": "Telegram Bot",
+  "Tercatat": "Recorded",
+  "Pengingat": "Reminder",
+  "Jawaban": "Answer",
+  "Dipilih": "Selected",
+  "Tersedia": "Available",
+  "Semua data": "All data",
+  "Pilih lama laporan, lalu bulan yang menjadi akhir periodenya.": "Choose the report length, then the month the period ends in.",
+  "Seluruh catatan dengan 8 grafik dan rumus, plus lembar Transaksi, Rekening, Budget Kategori, dan Rencana. Pilih lama laporan, lalu bulan yang menjadi akhir periodenya.": "All entries with 8 charts and formulas, plus Transactions, Accounts, Category Budget, and Plans sheets. Choose the report length, then the month the period ends in.",
+  "Lama laporan Excel": "Excel report length",
+  "1 bulan": "1 month",
+  "3 bulan": "3 months",
+  "Selisih periode ini": "Net this period",
+  "Seluruh data sampai ": "All data up to ",
+  "Total {1} bulan": "{1}-month total",
+  "Pemasukan {1} bulan": "Income, {1} months",
+  "Pengeluaran {1} bulan": "Expenses, {1} months",
+  "Pemasukan vs pengeluaran, {1} bulan": "Income vs expenses, {1} months",
+  "Rata-rata {1} per bulan": "Average {1} per month",
   "Semua angka adalah perkiraan. Ubah harga BBM, tol, dan tiket sesuai kondisi di lapangan.": "All figures are estimates. Adjust fuel, toll, and ticket prices to match real conditions.",
   "Semua catatan": "All entries",
   "Semua catatan keuangan Anda. Cari, ubah, atau hapus dari sini.": "All your financial records. Search, edit, or delete from here.",
@@ -6834,6 +6895,34 @@ const I18N_EN = {
   "Semua uang ada di SaKu": "All your money in SaKu",
   "Bot Telegram: catat transaksi cukup dengan mengirim pesan seperti \"makan siang 35rb gopay\". Hubungkan lewat Pengaturan > Bot Telegram dengan kode sekali pakai; hanya chat pribadi Anda yang bisa mencatat.": "Telegram bot: record a transaction by sending a message like \"lunch 35k gopay\". Connect it in Settings > Telegram Bot with a one-time code; only your private chat can record.",
   "Bot Telegram": "Telegram Bot",
+  "Atur PIN": "Set PIN",
+  "Ubah PIN": "Change PIN",
+  "Matikan PIN": "Turn off PIN",
+  "Simpan PIN": "Save PIN",
+  "Riwayat sambungan": "Connection history",
+  "Putuskan semua sambungan pengguna": "Disconnect all users' connections",
+  "Ya, putuskan semua": "Yes, disconnect all",
+  "Tambahan keamanan (opsional): kunci jawaban bernominal dengan PIN.": "Extra security (optional): lock answers that show amounts with a PIN.",
+  "PIN aktif: jawaban bernominal terkunci sampai Anda mengirim /pin di Telegram.": "PIN on: answers with amounts stay locked until you send /pin in Telegram.",
+  "PIN 4 sampai 8 angka. Jawaban bernominal (tanya jawab, /hariini, /saldo, ringkasan) baru dikirim setelah Anda mengirim /pin di Telegram.": "PIN of 4 to 8 digits. Answers with amounts (Q&A, /hariini, /saldo, summary) are only sent after you send /pin in Telegram.",
+  "Chat Telegram dihubungkan": "Telegram chat connected",
+  "Chat lama diganti chat baru": "Old chat replaced by a new chat",
+  "Sambungan diputus": "Connection removed",
+  "Diputus oleh administrator": "Disconnected by administrator",
+  "PIN diaktifkan": "PIN turned on",
+  "PIN dimatikan": "PIN turned off",
+  "Ada perubahan sambungan Telegram. Periksa riwayatnya di kartu Bot Telegram.": "There was a change to your Telegram connection. Check the history on the Telegram Bot card.",
+  "Memuat…": "Loading…",
+  "Ya, putuskan": "Yes, disconnect",
+  "Salin alamat": "Copy address",
+  "Pasang webhook dan menu": "Install webhook and menu",
+  "Buka Telegram dan tekan Start. Bila tidak terbuka sendiri, kirim kode ini ke bot:": "Open Telegram and tap Start. If it does not open by itself, send this code to the bot:",
+  "Catat transaksi, buat pengingat, dan tanya soal catatan Anda lewat chat Telegram pribadi. Setiap akun SaKu punya sambungan sendiri sehingga data tidak tercampur.": "Record transactions, set reminders and ask about your records through your private Telegram chat. Every SaKu account has its own connection so data never mixes.",
+  "Ketik /bantuan di Telegram untuk daftar perintah lengkap.": "Type /bantuan in Telegram for the full command list.",
+  "Jaga alamat itu tetap rahasia. Setiap pengguna menghubungkan akunnya sendiri dari menu ini di akun masing-masing.": "Keep that address secret. Each user connects their own account from this menu in their own account.",
+  "Agar pengingat dan ringkasan harian terkirim tepat waktu, buat Cron Job di hosting yang berjalan tiap menit dan membuka alamat ini (edisi PHP wajib; edisi Node.js sudah punya penjadwal sendiri tetapi Cron Job tetap disarankan):": "So reminders and the daily summary arrive on time, create a Cron Job on your host that runs every minute and opens this address (required on the PHP edition; the Node.js edition has its own scheduler but a Cron Job is still recommended):",
+  "Obrolan bot di Telegram tidak terenkripsi ujung ke ujung. Jangan kirim kata sandi atau nomor kartu. Bot tidak menampilkan saldo rekening.": "Bot chats on Telegram are not end-to-end encrypted. Do not send passwords or card numbers. The bot never shows account balances.",
+  "Bot Telegram aktif: catat dengan mengirim pesan, buat pengingat (sekali, harian, mingguan, bulanan) dengan tombol Selesai dan Tunda, tanya jawab soal catatan sendiri, dan ringkasan harian pukul 21.00. Tiap akun terhubung sendiri lewat kode sekali pakai di Pengaturan.": "Telegram bot is live: record by sending a message, set reminders (once, daily, weekly, monthly) with Done and Snooze buttons, ask questions about your own records, and a daily summary at 9 pm. Each account connects itself with a one-time code in Settings.",
   "Segera hadir": "Coming soon",
   "Catat transaksi cukup dengan mengirim pesan ke bot pribadi Anda. Fitur ini sedang disiapkan.": "Record transactions just by messaging your private bot. This feature is being prepared.",
   "Hubungkan": "Connect",
@@ -8456,11 +8545,11 @@ function aboutHTML() {
     <h3 class="ver-h">Prinsip SaKu</h3><ul class="ab-g ab-g3">${p.map(tile).join('')}</ul>
     <p class="ab-help">Ada masukan atau kendala? Hubungi administrator SaKu yang membuat akun Anda.</p></div>`;
 }
-function aboutLog() { const n = CHANGELOG.length; return n > 4 ? CHANGELOG.slice(0, 3).concat([CHANGELOG[n - 1]]) : CHANGELOG; }
+function aboutLog() { const n = CHANGELOG.length; return n > 6 ? CHANGELOG.slice(0, 5).concat([CHANGELOG[n - 1]]) : CHANGELOG; }
 function dtMoreClose() { $$('.dt-more-wrap.open').forEach(w => { w.classList.remove('open'); const b = w.querySelector('.dt-more-b'); if (b) b.setAttribute('aria-expanded', 'false'); }); }
 function verBodyHTML() {
   const upd = typeof updNative === 'function' && updNative() ? `<div class="btn-row ver-act"><button type="button" class="btn btn-ghost btn-sm" data-act="upd-check">${ic('download', 16)} Cek pembaruan</button></div>` : '';
-  return `${upd}${aboutHTML()}<h3 class="ver-h">Yang baru</h3><ol class="ver-list">` + aboutLog().map((c, i) => `<li class="ver-item"><div class="ver-top"><b class="ver-v" translate="no">v${esc(c.v)}</b><span class="ver-d" translate="no">${esc(fmtDateLong(parseYmd(c.d)))}</span>${i === 0 ? '<span class="ver-now">Versi ini</span>' : ''}${i === 3 && CHANGELOG.length > 4 ? '<span class="ver-now">Rilis pertama</span>' : ''}</div><ul class="ver-notes">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('') + '</ol>';
+  return `${upd}${aboutHTML()}<h3 class="ver-h">Yang baru</h3><ol class="ver-list">` + aboutLog().map((c, i) => `<li class="ver-item"><div class="ver-top"><b class="ver-v" translate="no">v${esc(c.v)}</b><span class="ver-d" translate="no">${esc(fmtDateLong(parseYmd(c.d)))}</span>${c.v === APP_VERSION ? '<span class="ver-now">Versi ini</span>' : ''}${c === CHANGELOG[CHANGELOG.length - 1] && CHANGELOG.length > 1 ? '<span class="ver-now">Rilis pertama</span>' : ''}</div><ul class="ver-notes">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('') + '</ol>';
 }
 function subMenu(k, title, hint, body) {
   const on = subOpen(k);
@@ -8492,7 +8581,7 @@ VIEWS.akun = {
         <p class="form-err" id="pw-err" role="alert" hidden></p><p class="form-ok" id="pw-ok" role="status" hidden></p><button class="btn btn-primary" type="submit">Simpan kata sandi</button></form>`)}
       ${adm ? `<div id="bk-legacy" hidden>${subMenu('bk', 'Cadangan Catatan Lama', bkHint(), bkSubBody(true))}</div>` : subMenu('bk', 'Cadangan Data', bkHint(), bkSubBody())}
       ${adm ? '' : `<section class="card"><h2 class="t">Pengingat Dana Menipis</h2><p class="desc">Beberapa detik setelah Anda menyimpan transaksi, muncul notifikasi beremoji dengan kata penyemangat bila pengeluaran bulan ini sudah mendekati 70% dari dana atau anggaran Anda.</p><label class="check"><input type="checkbox" id="rem-on" checked> Aktifkan pengingat</label><div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost btn-sm" data-act="rem-test">${ic('bell', 16)} Coba tampilkan</button></div></section>`}
-      ${adm ? '' : '<section class="card" id="tg-card"></section>'}
+      <section class="card" id="tg-card"></section>
       <section class="card"><h2 class="t">Tentang Aplikasi</h2><p class="desc">SaKu · versi ${esc(APP_VERSION)} · build ${esc(APP_BUILD)}</p><button type="button" class="btn btn-ghost" data-act="nav" data-v="tentang">Buka</button></section>
       ${adm && !extraDataActs().length ? '' : `<section class="card"><h2 class="t">Data</h2><p class="desc" id="data-desc"></p><div class="btn-row" id="data-acts"></div></section>`}</div>`;
   },
@@ -8505,7 +8594,7 @@ VIEWS.akun = {
     $('#pf-user').textContent = 'Nama masuk: ' + m.id + ' · ' + roleName(m.role);
     const ph = $('#sub-hint-pw'); if (ph) ph.textContent = m.isDefault ? 'Anda masih memakai kata sandi awal' : 'Ubah kata sandi akun Anda';
     paintProfile(); paintAvatars();
-    if (!isAdmin() && $('#tg-card')) { if (TG.st) paintTg(); else tgLoad(); }
+    if ($('#tg-card')) { if (TG.st) paintTg(); else tgLoad(); }
     $('#pw-note').innerHTML = pwGateHTML() + (m.isDefault ? `<div class="banner" style="margin-bottom:14px">${ic('lock', 18)}<span>Anda masih memakai kata sandi awal. Ganti sekarang agar akun lebih aman.</span></div>` : '');
     if (isAdmin()) {
       const lg = $('#bk-legacy'); if (lg) lg.hidden = !S.tx.length; paintBk();
@@ -8531,9 +8620,50 @@ VIEWS.akun = {
 };
 
 /* ---------- Bot Telegram (Pengaturan) ---------- */
-function paintTg() { const el = $('#tg-card'); if (el) el.innerHTML = '<h2 class="t">Bot Telegram <span class="tg-soon">Segera hadir</span></h2><p class="desc">Catat transaksi cukup dengan mengirim pesan ke bot pribadi Anda. Fitur ini sedang disiapkan.</p>'; }
-function tgLoad() { paintTg(); }
-const TG = { st: true };
+const TG = { st: null, code: null, busy: false, ask: false, askAll: false, pinEdit: false, toasted: false };
+const TG_EV = { link: 'Chat Telegram dihubungkan', relink: 'Chat lama diganti chat baru', unlink: 'Sambungan diputus', 'admin-unlink': 'Diputus oleh administrator', 'pin-on': 'PIN diaktifkan', 'pin-off': 'PIN dimatikan' };
+async function tgLoad() {
+  try { TG.st = await api('tg.status'); } catch (e) { TG.st = { err: String((e && e.message) || 'Gagal memuat.') }; }
+  paintTg();
+  if (TG.st && TG.st.fresh && !TG.toasted) api('tg.seen').catch(() => {});
+  if (TG.st && TG.st.fresh && !TG.toasted) { TG.toasted = true; toast('Ada perubahan sambungan Telegram. Periksa riwayatnya di kartu Bot Telegram.'); }
+}
+const TG_EX = '<ul class="tg-ul"><li>makan siang 35rb gopay</li><li>ingatkan bayar listrik besok jam 9</li><li>ingatkan minum obat tiap hari jam 8 malam</li><li>berapa pengeluaran bulan ini?</li><li>kategori terboros minggu ini</li></ul>';
+function tgPinHTML(st) {
+  if (TG.pinEdit) return '<div class="tg-pin"><p class="desc">PIN 4 sampai 8 angka. Jawaban bernominal (tanya jawab, /hariini, /saldo, ringkasan) baru dikirim setelah Anda mengirim /pin di Telegram.</p><input class="input" id="tg-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN baru" aria-label="PIN baru"><div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-act="tg-pin-save">Simpan PIN</button><button type="button" class="btn btn-ghost btn-sm" data-act="tg-pin-edit" data-v="0">Batal</button></div></div>';
+  return '<div class="tg-pin"><p class="desc">' + (st.pin ? 'PIN aktif: jawaban bernominal terkunci sampai Anda mengirim /pin di Telegram.' : 'Tambahan keamanan (opsional): kunci jawaban bernominal dengan PIN.') + '</p><div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-act="tg-pin-edit" data-v="1">' + (st.pin ? 'Ubah PIN' : 'Atur PIN') + '</button>' + (st.pin ? '<button type="button" class="btn btn-ghost btn-sm" data-act="tg-pin-clear">Matikan PIN</button>' : '') + '</div></div>';
+}
+function tgEvHTML(st) {
+  const ev = st.events || []; if (!ev.length) return '';
+  return '<p class="desc" style="margin-top:10px"><b>Riwayat sambungan</b></p><ul class="tg-ul">' + ev.map(e => { const d = new Date(e.at); return '<li>' + esc(TG_EV[e.t] || e.t) + ' · ' + esc(isNaN(d) ? '' : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</li>'; }).join('') + '</ul>';
+}
+function paintTg() {
+  const el = $('#tg-card'); if (!el) return; const st = TG.st, adm = isAdmin(); let h = '<h2 class="t">Bot Telegram</h2>';
+  if (!st) h += '<p class="desc">Memuat…</p>';
+  else if (st.err) h += '<p class="desc">' + esc(st.err) + '</p><button type="button" class="btn btn-ghost btn-sm" data-act="tg-refresh">Coba lagi</button>';
+  else if (!st.configured) h += '<p class="desc">Belum aktif. Administrator perlu mengisi TELEGRAM_BOT_TOKEN di server.</p>';
+  else if (adm) {
+    h += '<p class="desc">Bot aktif' + (st.bot ? ': @' + esc(st.bot) : '') + '. Tekan tombol di bawah sekali untuk mendaftarkan webhook dan menu perintah ke Telegram. Ulangi bila alamat situs berubah.</p>'
+      + '<div class="btn-row"><button type="button" class="btn btn-primary" data-act="tg-setup"' + (TG.busy ? ' disabled' : '') + '>Pasang webhook dan menu</button></div>'
+      + '<p class="desc" style="margin-top:14px">Agar pengingat dan ringkasan harian terkirim tepat waktu, buat Cron Job di hosting yang berjalan tiap menit dan membuka alamat ini (edisi PHP wajib; edisi Node.js sudah punya penjadwal sendiri tetapi Cron Job tetap disarankan):</p>'
+      + '<p class="tg-url" id="tg-cron">' + esc(st.cron || '') + '</p><div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-act="tg-copy" data-v="' + esc(st.cron || '') + '">Salin alamat</button></div>'
+      + '<div class="btn-row" style="margin-top:14px">' + (TG.askAll ? '<button type="button" class="btn btn-danger btn-sm" data-act="tg-unlinkall">Ya, putuskan semua</button><button type="button" class="btn btn-ghost btn-sm" data-act="tg-askall" data-v="0">Batal</button>' : '<button type="button" class="btn btn-ghost btn-sm" data-act="tg-askall" data-v="1">Putuskan semua sambungan pengguna</button>') + '</div>'
+      + '<p class="desc" style="margin-top:12px">Jaga alamat itu tetap rahasia. Setiap pengguna menghubungkan akunnya sendiri dari menu ini di akun masing-masing.</p>';
+  } else if (st.linked) {
+    const d = st.since ? new Date(st.since) : null;
+    h += '<p class="desc">Terhubung' + (d && !isNaN(d) ? ' sejak ' + esc(d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })) : '') + '. Kirim pesan ke bot, misalnya:</p>' + TG_EX
+      + '<p class="desc">Ketik /bantuan di Telegram untuk daftar perintah lengkap.</p>' + tgPinHTML(st) + tgEvHTML(st) + '<div class="btn-row">' + (st.bot ? '<a class="btn btn-primary" href="https://t.me/' + esc(st.bot) + '" target="_blank" rel="noopener">Buka Telegram</a>' : '')
+      + (TG.ask ? '<button type="button" class="btn btn-danger" data-act="tg-unlink">Ya, putuskan</button><button type="button" class="btn btn-ghost" data-act="tg-ask" data-v="0">Batal</button>' : '<button type="button" class="btn btn-ghost" data-act="tg-ask" data-v="1">Putuskan</button>') + '</div>';
+  } else if (TG.code && TG.code.exp > Date.now()) {
+    h += '<p class="desc">Buka Telegram dan tekan Start. Bila tidak terbuka sendiri, kirim kode ini ke bot:</p><div><b class="tg-code" id="tg-code">' + esc(TG.code.code) + '</b></div><p class="desc">berlaku 10 menit</p><div class="btn-row">'
+      + (TG.code.url ? '<a class="btn btn-primary" href="' + esc(TG.code.url) + '" target="_blank" rel="noopener">Buka Telegram</a>' : '') + '<button type="button" class="btn btn-ghost" data-act="tg-refresh">Saya sudah menekan Start</button></div>';
+  } else {
+    h += '<p class="desc">Catat transaksi, buat pengingat, dan tanya soal catatan Anda lewat chat Telegram pribadi. Setiap akun SaKu punya sambungan sendiri sehingga data tidak tercampur.</p>' + TG_EX
+      + '<button type="button" class="btn btn-primary" data-act="tg-link"' + (TG.busy ? ' disabled' : '') + '>Hubungkan</button>';
+  }
+  h += '<p class="desc" style="margin-top:12px;font-size:12.5px">Obrolan bot di Telegram tidak terenkripsi ujung ke ujung. Jangan kirim kata sandi atau nomor kartu. Bot tidak menampilkan saldo rekening.</p>';
+  el.innerHTML = h;
+}
 /* ================= Lembar catat transaksi ================= */
 function itemsSum(F) { return F.items.reduce((s, i) => s + (Number(i.q) || 0) * (Number(i.p) || 0), 0); }
 function intOf(v, max) {
@@ -9592,7 +9722,7 @@ Object.assign(ACT, {
    Muncul sekali per akun di perangkat ini, sesudah masuk, hanya untuk pembaruan WN_VER. Dilewati atau diselesaikan, tidak muncul lagi.
    Akun yang belum pernah melihat tampilan lama (baru dibuat dan belum menjalani tur) tidak melihatnya.
    Empat layar: SaKu tampil lebih segar, Beranda ringkas, Analisis tajam, Menu tertata. Animasi mati bila perangkat meminta gerak dikurangi. */
-const WN_VER = '1.21';
+const WN_VER = '1.23';
 const wnStoreKey = () => 'saku.wnew.' + WN_VER + '.' + ((S.me && S.me.id) || 'x');
 function wnSeen() {
   if (S.wnMem && S.wnMem[wnStoreKey()]) return true;
@@ -9607,36 +9737,36 @@ const WN_SPARK = (x, y, s, d) => `<svg class="wn-sp" style="left:${x}%;top:${y}%
 const wnD = d => ` style="--d:${d}s"`;
 const WN_NAVI = (n, on) => `<span class="wn-ni">${on ? `<span class="on">${ic(n, 22)}</span>` : ic(n, 22)}</span>`;
 
-function wnIllo(i) {
-  if (i === 0) return `<div class="wn-illo wn-i0"><div class="wn-fl f1">${WN_FACET('.34', '0')}</div><div class="wn-fl f2">${WN_FACET('0', '.42')}</div><span class="wn-ring"></span><span class="wn-ring r2"></span><div class="wn-logo">${LOGO}</div>${[[6, 18, 18, 0], [82, 8, 14, .5], [88, 66, 22, 1], [3, 78, 12, 1.4], [42, 2, 10, 1.9], [70, 90, 16, .9]].map(a => WN_SPARK(a[0], a[1], a[2], a[3])).join('')}</div>`;
-  if (i === 1) {
-    return `<div class="wn-illo" aria-hidden="true"><div class="wn10-c wn-up"${wnD(.1)}><div class="h"><span>IndiHome</span><span>Rp 485.000</span></div><div class="r"><b>Budi</b><i class="ok">Lunas</i></div><div class="r"><b>Sari</b><i>Menunggu</i></div><div class="r"><b>Dewi</b><i>Tagih</i></div></div></div>`;
-  }
+function wnIllo(k) {
+  if (k === 'a') return `<div class="wn-illo wn-i0"><div class="wn-fl f1">${WN_FACET('.34', '0')}</div><div class="wn-fl f2">${WN_FACET('0', '.42')}</div><span class="wn-ring"></span><span class="wn-ring r2"></span><div class="wn-logo">${LOGO}</div>${[[6, 18, 18, 0], [82, 8, 14, .5], [88, 66, 22, 1], [3, 78, 12, 1.4], [42, 2, 10, 1.9], [70, 90, 16, .9]].map(a => WN_SPARK(a[0], a[1], a[2], a[3])).join('')}</div>`;
+  if (k === 'x') return `<div class="wn-illo" aria-hidden="true"><div class="wn10-c wn-up"${wnD(.1)}><div class="h"><span>Laporan Excel</span><span>Periode</span></div><div class="r"><b>1 bulan</b><i>Des 2026</i></div><div class="r"><b>1 tahun</b><i class="ok">Dipilih</i></div><div class="r"><b>Semua data</b><i>Tersedia</i></div></div></div>`;
+  if (k === 't') return `<div class="wn-illo" aria-hidden="true"><div class="wn10-c wn-up"${wnD(.1)}><div class="h"><span>Bot Telegram</span><span>SaKu</span></div><div class="r"><b>makan siang 35rb</b><i class="ok">Tercatat</i></div><div class="r"><b>ingatkan bayar listrik besok</b><i>Pengingat</i></div><div class="r"><b>berapa pengeluaran bulan ini?</b><i>Jawaban</i></div></div></div>`;
   return '';
 }
-const WN_TXT_M = [
-  { chip: 'Pembaruan ' + APP_VERSION + ' · Versi HP', a: 'Tampilan baru,', b: 'lebih ceria', p: 'Latar krem, warna indigo dan limau, plus maskot SaKu yang menemani Anda mencatat.', cta: 'Lihat yang baru' },
-  { chip: 'Perubahan 2', a: 'Notifikasi', b: 'bukti bayar teman', p: 'Ketuk ikon kotak masuk di atas untuk melihat teman yang sudah mengunggah bukti transfer Patungan.', cta: 'Mulai jelajahi' }
-];
-const WN_TXT_W = [
-  { chip: 'Pembaruan ' + APP_VERSION + ' · Versi web', a: 'Tampilan baru,', b: 'lebih ceria', p: 'Latar krem, warna indigo dan limau, plus maskot SaKu yang menemani Anda mencatat.', cta: 'Lihat yang baru' },
-  { chip: 'Perubahan 2', a: 'Notifikasi', b: 'bukti bayar teman', p: 'Klik ikon kotak masuk di bilah atas untuk melihat teman yang sudah mengunggah bukti transfer Patungan.', cta: 'Mulai jelajahi' }
-];
-let WN_TXT = WN_TXT_M;
+const wnTexts = web => {
+  const v = 'Pembaruan ' + APP_VERSION + ' · ' + (web ? 'Versi web' : 'Versi HP'), tap = web ? 'Klik' : 'Ketuk';
+  const L = [
+    { k: 'a', chip: v, a: 'Langit Pagi,', b: 'lebih segar', p: 'Biru langit ke krem hangat dengan sudut lebih bulat, plus intro Fajar saat aplikasi dibuka. Di mode gelap, matahari berganti bulan.', cta: 'Lihat yang baru' },
+    { k: 'x', chip: 'Perubahan 2', a: 'Excel sesuai', b: 'periode Anda', p: 'Di menu Laporan, pilih lama laporan Excel: 1 bulan, 6 bulan, 1 tahun, 3 tahun, atau seluruh data, seperti laporan PDF.', cta: 'Lanjut' }
+  ];
+  if (typeof tgLoad === 'function') L.push({ k: 't', chip: 'Perubahan 3', a: 'Catat lewat', b: 'Telegram', p: 'Kirim "makan siang 35rb" ke bot, pasang pengingat, atau tanya "berapa pengeluaran bulan ini?". ' + tap + ' Pengaturan lalu Bot Telegram untuk menghubungkan akun Anda.' + ((isAdmin() || isHelper()) ? ' Administrator memasang bot di kartu yang sama.' : ''), cta: 'Mulai jelajahi' });
+  L[L.length - 1].cta = 'Mulai jelajahi';
+  return L;
+};
+let WN_TXT = [];
 const wnWebNow = () => { try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return false; } };
 function wnPaint() {
   const el = $('#wnew'); if (!el) return;
   const i = S.wnI || 0, T = WN_TXT[i], last = i === WN_TXT.length - 1;
   el.className = 'wnew s' + i;
   el.innerHTML = `<div class="wn-card"><div class="wn-bar"><div class="wn-segs" role="img" aria-label="Layar ${i + 1} dari ${WN_TXT.length}">${WN_TXT.map((x, j) => `<span class="${j <= i ? 'on' : ''}"></span>`).join('')}</div>${last ? '' : '<button type="button" class="wn-skip" data-act="wn-skip">Lewati</button>'}</div>
-    <div class="wn-slide">${wnIllo(i)}<div class="wn-txt"><span class="wn-chip wn-up"${wnD(.15)}>${esc(T.chip)}</span><h1 id="wn-t" class="wn-up"${wnD(.25)}>${esc(T.a)}<em>${esc(T.b)}</em></h1><p class="wn-up"${wnD(.35)}>${esc(T.p)}</p></div>
+    <div class="wn-slide">${wnIllo(T.k)}<div class="wn-txt"><span class="wn-chip wn-up"${wnD(.15)}>${esc(T.chip)}</span><h1 id="wn-t" class="wn-up"${wnD(.25)}>${esc(T.a)}<em>${esc(T.b)}</em></h1><p class="wn-up"${wnD(.35)}>${esc(T.p)}</p></div>
     <button type="button" class="wn-cta wn-up" id="wn-go" data-act="wn-next"${wnD(.5)}><span>${esc(T.cta)}</span>${ic(last ? 'sparkle' : 'chevr', 20)}</button>${last ? '<p class="wn-note">Pengantar ini hanya tampil sekali.</p>' : ''}</div></div>`;
   const go = $('#wn-go'); if (go && go.focus) try { go.focus({ preventScroll: true }); } catch (e) { go.focus(); }
 }
 function wnStart() {
   if (S.wnOn || $('#wnew')) return;
-  S.wnOn = true; S.wnI = 0; S.wnPrev = document.activeElement || null; S.wnWeb = wnWebNow(); WN_TXT = S.wnWeb ? WN_TXT_W : WN_TXT_M;
-  if (!(isAdmin() || isHelper())) WN_TXT = WN_TXT.slice(0, 2).map((x, i) => i === 1 ? Object.assign({}, x, { cta: 'Mulai jelajahi' }) : x);
+  S.wnOn = true; S.wnI = 0; S.wnPrev = document.activeElement || null; S.wnWeb = wnWebNow(); WN_TXT = wnTexts(S.wnWeb);
   const el = document.createElement('div'); el.id = 'wnew'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wn-t');
   document.body.appendChild(el); document.body.classList.add('wn-open');
   wnPaint();
@@ -9666,7 +9796,7 @@ function wnEnd() {
 /* Dipanggil setelah masuk dan setiap pindah halaman; menunggu bila ada pop-up lain yang tampil lebih dulu */
 function wnMaybe() {
   if (S.wnOn || S.phase !== 'app') return;
-  const m = me(); if (!m || isAdmin() || m.role === 'admin') return;
+  const m = me(); if (!m) return;
   let force = false, real = false; try { const f = localStorage.getItem('saku.wnew.force'); force = f === '1'; real = f === 'real'; } catch (e) { force = false; }
   if (navigator.webdriver && !force && !real) return;   // otomasi: tes lain tidak terganggu ('1' = paksa tampil, 'real' = jalankan aturan sebenarnya)
   if (!force && wnSeen()) return;
@@ -11388,6 +11518,17 @@ Object.assign(ACT, {
   'tm-play'() { S.tmPlay = S.tmPlay === false; tmPlayBtn(); const b = $('#tm-bar'); if (b) { b.classList.remove('run'); void b.offsetWidth; if (S.tmPlay) b.classList.add('run'); } tmTimer(); },
   'fr-reload'() { if (S.fr) { S.fr.err = ''; } frLoad(); },
   'fr-copy'() { frCopyCode(); },
+  'tg-pin-edit'(el) { TG.pinEdit = el.dataset.v === '1'; paintTg(); const i = $('#tg-pin'); if (i) i.focus(); },
+  async 'tg-pin-save'() { const v = ($('#tg-pin') || {}).value || ''; if (!/^\d{4,8}$/.test(v)) return toast('PIN harus 4 sampai 8 angka.'); try { await api('tg.pin', { pin: v }); TG.pinEdit = false; toast('PIN disimpan'); } catch (e) { toast(String((e && e.message) || 'Gagal menyimpan PIN.')); } tgLoad(); },
+  async 'tg-pin-clear'() { try { await api('tg.pin', { clear: true }); toast('PIN dimatikan'); } catch (e) { toast(String((e && e.message) || 'Gagal.')); } tgLoad(); },
+  'tg-askall'(el) { TG.askAll = el.dataset.v === '1'; paintTg(); },
+  async 'tg-unlinkall'() { try { const r = await api('tg.unlinkall'); TG.askAll = false; toast(r.n + ' sambungan diputus'); } catch (e) { toast(String((e && e.message) || 'Gagal.')); } tgLoad(); },
+  'tg-refresh'() { TG.code = null; tgLoad(); if (TG.st && TG.st.fresh) api('tg.seen').catch(() => {}); },
+  'tg-ask'(el) { TG.ask = el.dataset.v === '1'; paintTg(); },
+  async 'tg-link'() { if (TG.busy) return; TG.busy = true; paintTg(); try { TG.code = await api('tg.link'); } catch (e) { toast(String((e && e.message) || 'Gagal membuat kode.')); } TG.busy = false; paintTg(); },
+  async 'tg-unlink'() { try { await api('tg.unlink'); TG.ask = false; TG.code = null; toast('Bot diputus dari akun ini'); } catch (e) { toast(String((e && e.message) || 'Gagal memutuskan.')); } tgLoad(); },
+  async 'tg-setup'() { if (TG.busy) return; TG.busy = true; paintTg(); try { await api('tg.setup'); toast('Webhook dan menu bot terpasang'); } catch (e) { toast(String((e && e.message) || 'Gagal memasang.')); } TG.busy = false; tgLoad(); },
+  'tg-copy'(el) { const t = el.dataset.v || ''; try { navigator.clipboard.writeText(t).then(() => toast('Alamat disalin'), () => toast('Salin manual dari kotak di atas')); } catch (e) { toast('Salin manual dari kotak di atas'); } },
   'fr-share-code'() { frShareCode(); },
   'fr-ok'(el) { frCall('friend.respond', { id: el.dataset.id, accept: true }, 'Permintaan diterima'); },
   'fr-no'(el) { frCall('friend.respond', { id: el.dataset.id, accept: false }, 'Permintaan ditolak'); },
@@ -11513,7 +11654,7 @@ function laporanHTML() {
   const rg = rangeFor(R.period, R.anchor), sp = R.period === 'month' && S.repSpan > 1 ? S.repSpan : 1, rg0 = sp > 1 ? rangeFor('month', shiftAnchor('month', R.anchor, -(sp - 1))) : rg, s = ymd(rg0.start), e = ymd(rg.end), n = S.tx.filter(t => t.date >= s && t.date <= e).length;
   const canNext = rangeFor(R.period, shiftAnchor(R.period, R.anchor, 1)).start <= now, isCur = rg.start <= now && now <= rg.end;
   const xr = rangeFor('month', R.xa), xNext = rangeFor('month', shiftAnchor('month', R.xa, 1)).start <= now, xCur = xr.start <= now && now <= xr.end;
-  const off = can && any ? '' : ' disabled';
+  const xsp = S.xSpan === undefined ? 1 : S.xSpan, off = can && any ? '' : ' disabled';
   const note = !can ? '<p class="form-err" role="status">Unduhan belum tersedia di tampilan ini.</p>' : !any ? '<p class="cat-hint" role="status">Belum ada transaksi. Catat transaksi dulu, lalu laporan bisa diunduh di sini.</p>' : '';
   return `<div class="page-head"><div><p class="hello">Unduh laporan keuangan Anda</p><h1>Laporan</h1></div></div>${note}<div class="stack">
     <section class="card rep-card" id="rep-pdf"><h2 class="t">${ic('file', 18)} Laporan PDF</h2><p class="rep-desc">Ringkasan satu periode: kesehatan keuangan, budget per kategori, rekening, rencana, dan daftar transaksi. Cocok untuk dibaca atau dicetak.</p>
@@ -11522,8 +11663,9 @@ function laporanHTML() {
       ${repNavHTML('rep-shift', sp > 1 ? rangeLabel('month', rg0, shiftAnchor('month', R.anchor, -(sp - 1))) + ' – ' + rangeLabel('month', rg, R.anchor) : rangeLabel(R.period, rg, R.anchor), canNext, isCur)}
       <p class="rep-note" id="rep-count">${n} transaksi ${sp > 1 ? 'dalam rentang ini' : 'di periode ini'}</p>
       <div class="btn-row"><button type="button" class="btn btn-primary" data-act="dl-pdf"${off}>${ic('download', 18)} Unduh PDF</button></div></section>
-    <section class="card rep-card" id="rep-xlsx"><h2 class="t">${ic('table', 18)} Excel + Grafik</h2><p class="rep-desc">Seluruh catatan dengan 8 grafik dan rumus, plus lembar Transaksi, Rekening, Budget Kategori, dan Rencana. Pilih bulan yang menjadi sorotan laporan.</p>
-      ${repNavHTML('rep-xshift', rangeLabel('month', xr, R.xa), xNext, xCur)}
+    <section class="card rep-card" id="rep-xlsx"><h2 class="t">${ic('table', 18)} Excel + Grafik</h2><p class="rep-desc">Seluruh catatan dengan 8 grafik dan rumus, plus lembar Transaksi, Rekening, Budget Kategori, dan Rencana. Pilih lama laporan, lalu bulan yang menjadi akhir periodenya.</p>
+      <p class="rep-lbl">Lama laporan</p><div class="seg rep-span" role="group" aria-label="Lama laporan Excel">${XSPANS.map(x => `<button type="button" data-act="rep-xspan" data-v="${x[0]}" aria-pressed="${xsp === x[0]}">${x[1]}</button>`).join('')}</div>
+      ${repNavHTML('rep-xshift', xsp === 1 ? rangeLabel('month', xr, R.xa) : (xsp ? rangeLabel('month', rangeFor('month', shiftAnchor('month', R.xa, -(xsp - 1))), shiftAnchor('month', R.xa, -(xsp - 1))) + ' – ' : 'Seluruh data sampai ') + (xsp === 1 ? '' : rangeLabel('month', xr, R.xa)), xNext, xCur)}
       <div class="btn-row"><button type="button" class="btn btn-primary" data-act="dl-xlsx"${off}>${ic('download', 18)} Unduh Excel</button></div></section>
     <section class="card rep-card" id="rep-csv"><h2 class="t">${ic('list', 18)} Transaksi (CSV)</h2><p class="rep-desc">Daftar semua transaksi dalam bentuk tabel sederhana, untuk dibuka di aplikasi lain atau diolah sendiri.</p>
       <p class="rep-note">${S.tx.length} transaksi tersimpan di akun ini</p>
@@ -12022,12 +12164,13 @@ Object.assign(ACT, {
   async 'bw-send'(el) {
     const P = S.bw, er = $('#bw-err'); if (!P.sel.length || !P.img || el.disabled) return;
     el.disabled = true; el.textContent = 'Mengirim…'; if (er) er.hidden = true;
-    try { const r = await api('pat.pay', { t: P.t, ks: P.sel, img: P.img, note: ($('#bw-note') || {}).value || '' }); P.sent = { amt: r.amt, n: r.n }; P.img = ''; P.note = ''; P.view = 'intro'; P.t0 = Date.now(); await bwLoad(); try { window.scrollTo(0, 0); } catch (x) { /* abaikan */ } }
+    try { const r = await api('pat.pay', { t: P.t, ks: P.sel, img: P.img, note: ($('#bw-note') || {}).value || '' }); P.sent = { amt: r.amt, n: r.n }; P.img = ''; P.note = ''; P.view = 'status'; await bwLoad(); try { toast('Bukti terkirim. ' + (P.d && P.d.owner ? P.d.owner : 'Pemilik') + ' akan mengecek ' + fmtRp(r.amt) + (r.n ? ' untuk ' + r.n + ' periode' : '') + '.'); } catch (x) { /* abaikan */ } try { window.scrollTo(0, 0); } catch (x) { /* abaikan */ } }
     catch (e) { if (er) { er.textContent = e.userMessage || 'Gagal mengirim. Coba lagi.'; er.hidden = false; } el.disabled = false; el.textContent = 'Kirim bukti ' + fmtRp(bwAmt()); if (e.code === 'nolink' || e.status === 400) bwLoad(); }
   }
 });
 
 ACT['rep-span'] = el => { S.repSpan = Number(el.dataset.v) || 1; const vw = VIEWS[S.view]; if (vw && vw.update) vw.update(); };
+ACT['rep-xspan'] = el => { S.xSpan = Number(el.dataset.v); VIEWS.laporan.update(); };
 ACT['rep-period'] = el => { const R = repState(); R.period = el.dataset.v; R.anchor = startOfDay(new Date()); VIEWS.laporan.update(); };
 ACT['rep-shift'] = el => repShift('anchor', repState().period, Number(el.dataset.d));
 ACT['rep-xshift'] = el => repShift('xa', 'month', Number(el.dataset.d));
@@ -12097,7 +12240,7 @@ function askFabPaint() {
 /* ================= Layar sambutan "Selamat datang di SaKu" =================
    Tampil setiap kali SaKu dibuka (situs maupun aplikasi), sebelum layar masuk. Hilang sendiri setelah sekitar 2,4 detik,
    atau langsung saat diketuk / ditekan tombol apa pun. */
-const INTRO_MS = 2400;
+const INTRO_MS = 3200;
 function introClose() {
   const el = document.getElementById('intro'); if (!el || el.classList.contains('out')) return;
   el.classList.add('out'); document.removeEventListener('keydown', introClose, true);
@@ -12107,8 +12250,9 @@ function introClose() {
 }
 function introShow() {
   if (document.getElementById('intro') || !document.body) return;
+  try { if (!window.Capacitor && /^[A-Za-z0-9_-]{24,40}$/.test(new URLSearchParams(location.search).get('p') || '')) return; } catch (e) { /* abaikan */ }   /* penerima patungan tidak perlu sambutan SaKu */
   const el = document.createElement('div'); el.id = 'intro'; el.className = 'intro'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'Selamat datang di SaKu');
-  el.innerHTML = `<div class="intro-in"><div class="intro-mas" aria-hidden="true">${MASCOT(150)}</div><p class="intro-hi">Selamat datang di</p><div class="intro-wm" aria-hidden="true">${WM}</div><p class="intro-tag">Semua uang ada di SaKu.</p><div class="intro-bar" aria-hidden="true"><i></i></div></div><button type="button" class="intro-skip">Lewati</button>`;
+  el.innerHTML = `<i class="intro-sun"></i><i class="intro-moon"></i><i class="intro-star" style="--x:10;--y:12;--s:0.8;--i:0"></i><i class="intro-star" style="--x:24;--y:30;--s:1.2;--i:1"></i><i class="intro-star" style="--x:40;--y:8;--s:0.8;--i:2"></i><i class="intro-star" style="--x:62;--y:16;--s:1;--i:3"></i><i class="intro-star" style="--x:84;--y:10;--s:0.8;--i:4"></i><i class="intro-star" style="--x:90;--y:34;--s:1.2;--i:5"></i><i class="intro-star" style="--x:8;--y:60;--s:1;--i:6"></i><i class="intro-star" style="--x:20;--y:82;--s:0.8;--i:7"></i><i class="intro-star" style="--x:76;--y:78;--s:1;--i:8"></i><i class="intro-star" style="--x:92;--y:66;--s:0.8;--i:9"></i><i class="intro-cl c1"></i><i class="intro-cl c2"></i><i class="intro-cl c3"></i><div class="intro-in"><div class="intro-mas" aria-hidden="true">${MASCOT(150, '#FFE9A8').replace('<ellipse cx="44"', '<g class="fj-eye"><ellipse cx="44"').replace('<circle cx="78" cy="55" r="2.4" fill="#fff"/>', '<circle cx="78" cy="55" r="2.4" fill="#fff"/></g>')}</div><p class="intro-hi">Selamat datang di</p><div class="intro-wm" aria-hidden="true">${WM}</div><p class="intro-tag">Semua uang ada di SaKu.</p><div class="intro-bar" aria-hidden="true"><i></i></div></div><button type="button" class="intro-skip">Lewati</button>`;
   el.addEventListener('click', introClose);
   document.body.appendChild(el); document.addEventListener('keydown', introClose, true);
   setTimeout(introClose, INTRO_MS);
@@ -14125,9 +14269,32 @@ async function netBoot() {
 }
 const inNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 if (!inNativeApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  const regSw = () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* abaikan */ }); };
+  const regSw = () => { navigator.serviceWorker.register('/sw.js?v=' + APP_BUILD, { updateViaCache: 'none' }).then(rg => { rg.update().catch(() => { /* abaikan */ }); }).catch(() => { /* abaikan */ }); };
   if (document.readyState === 'complete') regSw(); else window.addEventListener('load', regSw);
+  const hadCtl = !!navigator.serviceWorker.controller; let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || swReloaded) return; swReloaded = true; verReload(); });
 }
+/* Pembaruan versi: memuat ulang otomatis bila server punya rilis lebih baru dari yang sedang terbuka (tanpa mengganggu formulir yang sedang diisi) */
+function verReload() {
+  const busy = S.form || $('#sheet-root') || $('#pwp') || $('#wnew') || S.tourOn;
+  if (busy) { toast('Versi baru terpasang. Muat ulang halaman untuk memakainya.'); return; }
+  toast('Versi baru terpasang. Memuat ulang...'); setTimeout(() => { try { location.reload(); } catch (e) { /* abaikan */ } }, 1200);
+}
+let verLast = 0;
+async function verCheck() {
+  if (inNativeApp || Date.now() - verLast < 60000) return; verLast = Date.now();
+  try {
+    const r = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const j = await r.json(); if (!j || !(Number(j.build) > APP_BUILD)) return;
+    const k = 'saku.vr.' + j.build; let done = false; try { done = !!sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) { /* abaikan */ }
+    if (done) return;   // sudah dicoba sekali: jangan memuat ulang berulang bila server memang masih menyajikan berkas lama
+    try { if ('serviceWorker' in navigator) { const rg = await navigator.serviceWorker.getRegistration(); if (rg) await rg.update(); } } catch (e) { /* abaikan */ }
+    try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(x => caches.delete(x))); } } catch (e) { /* abaikan */ }
+    verReload();
+  } catch (e) { /* abaikan: offline */ }
+}
+setTimeout(verCheck, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
 document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('.dt-more-wrap'))) dtMoreClose(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') dtMoreClose(); });
 netBoot();

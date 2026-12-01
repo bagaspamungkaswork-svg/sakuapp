@@ -40,6 +40,8 @@ jobs:
           url="${url%/}"
           printf "window.SAKU_API_URL = '%s';\nwindow.SAKU_PUBLIC_URL = '%s';\n" "$url" "$url" > www/saku-config.js
           echo "Server aplikasi: $url"
+      - name: Periksa versi sinkron (app.js, version.json, package.json, CHANGELOG)
+        run: node scripts/check-release.mjs www package.json
       - name: Periksa berkas proyek
         run: |
           ls -la
@@ -122,7 +124,7 @@ jobs:
           node -e "
             const fs = require('fs');
             let j = {}; try { j = JSON.parse(fs.readFileSync('www/version.json', 'utf8')); } catch (e) {}
-            j.version = '$V'; j.build = ${{ github.run_number }};
+            j.version = '$V'; j.run = ${{ github.run_number }};
             j.apk = 'https://github.com/${{ github.repository }}/releases/latest/download/saku.apk';
             fs.writeFileSync('version.json', JSON.stringify(j, null, 1) + '\n');
           "
@@ -151,6 +153,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Periksa versi sinkron (app.js, version.json, package.json, CHANGELOG)
+        run: node scripts/check-release.mjs www package.json
       - name: Periksa berkas proyek
         run: |
           ls -la
