@@ -3777,6 +3777,11 @@ h1, h2, .big, .welcome-h { font-family: var(--f-display); letter-spacing: -.03em
 .intro-hi { color: #E4DEFF; margin-top: 18px; }
 .intro-bar i { background: #CDF564; }
 @media (prefers-reduced-motion: reduce) { .intro-mas { animation: none; } }
+
+.pt-bm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pt-bm button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink-3); cursor: pointer; }
+.pt-bm button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pt-bm button.all { border-style: dashed; }
 </style>
 </head>
 <body>
