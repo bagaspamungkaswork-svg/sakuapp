@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.24.0', APP_BUILD = 47;
+const APP_VERSION = '1.24.1', APP_BUILD = 48;
 const CHANGELOG = [
+  { v: '1.24.1', d: '2026-12-02', items: ['Patungan: bukti bayar Anda diunggah per bulan. Satu unggahan hanya untuk satu bulan, jadi bulan berikutnya tetap diunggah sendiri walau fotonya sama.'] },
   { v: '1.24.0', d: '2026-12-01', items: ['Patungan: saat menerima bukti bayar teman, pilih rekening tujuan lebih dulu. Nominal yang diterima otomatis tercatat sebagai pemasukan ke rekening itu, sehingga saldo sesuai dengan uang yang benar-benar keluar dan masuk.'] },
   { v: '1.23.3', d: '2026-12-01', items: ['Perbaikan: pembaruan tidak lagi tertahan cache server. Alamat berkas aplikasi kini memuat nomor build sehingga tiap rilis langsung dipakai.'] },
   { v: '1.23.2', d: '2026-12-01', items: ['Perbaikan: daftar "Yang baru" dan nomor versi kini selalu sinkron (versi terbaru di urutan teratas, tanda "Versi ini" mengikuti versi yang berjalan).'] },
@@ -11776,8 +11777,8 @@ function ptCard(r) {
   const st = late ? `<span class="stp late">${late} belum bayar</span>` : wn ? `<span class="stp today">${wn} menunggu</span>` : Object.keys(bill).length ? '<span class="stp ok">Lunas semua</span>' : '<span class="stp lalu">Belum ditagih</span>';
   const next = M.unbilled[0];
   const sel = ptSelKeys(r), many = M.unbilled.length > 1;
-  const chips = many ? `<div class="pt-bm" role="group" aria-label="Periode yang dicakup bukti ini">${M.unbilled.slice(0, 24).map(x => `<button type="button" data-act="pt-bsel" data-id="${esc(r.id)}" data-k="${esc(x)}" aria-pressed="${sel.indexOf(x) >= 0}">${esc(patLbl(x))}</button>`).join('')}<button type="button" class="all" data-act="pt-bsel-all" data-id="${esc(r.id)}">${sel.length >= Math.min(24, M.unbilled.length) ? 'Hanya satu' : 'Semua periode'}</button></div>` : '';
-  const banner = next ? `<div class="pt-bill"><div><b>${sel.length > 1 ? 'Satu bukti untuk ' + sel.length + ' periode' : 'Periode ' + esc(patLbl(sel[0] || next))}</b><small>${many ? 'Pilih periode yang dibayar. Satu bukti bisa dipakai untuk beberapa periode sekaligus, atau unggah per bulan.' : 'Unggah bukti bayar Anda ke penyedia dulu. Setelah itu teman bisa ditagih.'}</small>${chips}</div><label class="btn btn-primary btn-sm pt-up">${ic('camera', 16)} Unggah bukti<input type="file" accept="image/*" hidden data-pt-bill="${esc(r.id)}" data-k="${esc(next)}"></label></div>` : '';
+  const chips = many ? `<div class="pt-bm" role="group" aria-label="Pilih bulan yang bukti bayarnya diunggah">${M.unbilled.slice(0, 24).map(x => `<button type="button" data-act="pt-bsel" data-id="${esc(r.id)}" data-k="${esc(x)}" aria-pressed="${sel.indexOf(x) >= 0}">${esc(patLbl(x))}</button>`).join('')}</div>` : '';
+  const banner = next ? `<div class="pt-bill"><div><b>Periode ${esc(patLbl(sel[0] || next))}</b><small>${many ? 'Unggah bukti bayar untuk satu bulan. Bulan lain diunggah sendiri, walau fotonya sama.' : 'Unggah bukti bayar Anda ke penyedia dulu. Setelah itu teman bisa ditagih.'}</small>${chips}</div><label class="btn btn-primary btn-sm pt-up">${ic('camera', 16)} Unggah bukti<input type="file" accept="image/*" hidden data-pt-bill="${esc(r.id)}" data-k="${esc(next)}"></label></div>` : '';
   const proofs = Object.keys(bill).filter(x => bill[x].ph).sort().slice(-3).map(x => `<button type="button" class="pt-pf" data-act="pt-bproof" data-id="${esc(r.id)}" data-k="${esc(x)}">${ic('receipt', 14)} Bukti ${esc(patLbl(x))}</button>`).join('');
   const segSt = m => !k ? 'new' : m.ok.indexOf(k) >= 0 ? 'ok' : m.wait.indexOf(k) >= 0 ? 'wait' : bill[k] ? 'due' : 'new';
   const mine = Math.max(0, M.mine), segs = [[mine, 'me']].concat(M.people.map(m => [m.p.a, segSt(m)]));
@@ -11968,7 +11969,7 @@ async function ptDelete(id) {
 }
 function ptSelKeys(r) {
   const un = patModel(r).unbilled.slice(0, 24), S0 = (S.ptSel && S.ptSel[r.id]) || [], ok = S0.filter(x => un.indexOf(x) >= 0);
-  return ok.length ? un.filter(x => ok.indexOf(x) >= 0) : un.slice(0, 1);
+  return ok.length ? [un.filter(x => ok.indexOf(x) >= 0)[0]] : un.slice(0, 1);   // satu unggahan = satu bulan, walau foto buktinya sama
 }
 async function ptBillUpload(rid0, k0, file) {
   const r = patFind(rid0); if (!r || !file) return;
@@ -12019,7 +12020,7 @@ async function ptDecide(id, ok) {
 }
 Object.assign(ACT, {
   'pt-new'() { ptOpen(null); }, 'pt-edit'(el) { ptOpen(el.dataset.id); },
-  'pt-bsel'(el) { const r = patFind(el.dataset.id); if (!r) return; const cur = ptSelKeys(r), k = el.dataset.k, n = cur.indexOf(k) >= 0 ? cur.filter(x => x !== k) : cur.concat(k); S.ptSel = S.ptSel || {}; S.ptSel[r.id] = n.length ? n : cur; VIEWS.patungan.update(); },
+  'pt-bsel'(el) { const r = patFind(el.dataset.id); if (!r) return; const cur = ptSelKeys(r), k = el.dataset.k, n = [k]; S.ptSel = S.ptSel || {}; S.ptSel[r.id] = n; VIEWS.patungan.update(); },
   'pt-bsel-all'(el) { const r = patFind(el.dataset.id); if (!r) return; const un = patModel(r).unbilled.slice(0, 24), cur = ptSelKeys(r); S.ptSel = S.ptSel || {}; S.ptSel[r.id] = cur.length >= un.length ? un.slice(0, 1) : un; VIEWS.patungan.update(); },
   'pt-rng'(el) { S.patRange = Number(el.dataset.v) || 1; VIEWS.patungan.update(); },
   'pt-copy'(el) { const r = patFind(el.dataset.id); if (!r) return; const m = patModel(r).people.filter(x => x.p.id === el.dataset.pe)[0], t = patTok(r.id, el.dataset.pe); if (!m || !t) return; const txt = patMsg(r, m, patUrl(t)); try { navigator.clipboard.writeText(txt).then(() => toast('Pesan tagihan disalin'), () => toast('Tidak bisa menyalin. Gunakan tombol WhatsApp.')); } catch (e) { toast('Tidak bisa menyalin. Gunakan tombol WhatsApp.'); } },
