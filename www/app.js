@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.24.1', APP_BUILD = 48;
+const APP_VERSION = '1.24.2', APP_BUILD = 49;
 const CHANGELOG = [
+  { v: '1.24.2', d: '2026-12-02', items: ['Patungan: halaman teman kini menampilkan bukti bayar semua bulan yang ditagih, tidak lagi hanya tiga bulan pertama sehingga November dan Desember tidak terlihat.'] },
   { v: '1.24.1', d: '2026-12-02', items: ['Patungan: bukti bayar Anda diunggah per bulan. Satu unggahan hanya untuk satu bulan, jadi bulan berikutnya tetap diunggah sendiri walau fotonya sama.'] },
   { v: '1.24.0', d: '2026-12-01', items: ['Patungan: saat menerima bukti bayar teman, pilih rekening tujuan lebih dulu. Nominal yang diterima otomatis tercatat sebagai pemasukan ke rekening itu, sehingga saldo sesuai dengan uang yang benar-benar keluar dan masuk.'] },
   { v: '1.23.3', d: '2026-12-01', items: ['Perbaikan: pembaruan tidak lagi tertahan cache server. Alamat berkas aplikasi kini memuat nomor build sehingga tiap rilis langsung dipakai.'] },
@@ -12143,7 +12144,7 @@ function bwPaint() {
     if (!can) return `<div class="bwb-c new"><b>${nm}</b><small>Belum</small></div>`;
     return `<button type="button" class="bwb-c ${x.st === 'due' ? 'due' : 'fut'}${on ? ' on' : ''}" aria-pressed="${on}" data-act="bw-tog" data-k="${esc(x.k)}"><b>${nm}</b><small>${x.st === 'due' ? 'Tagihan' : 'Di muka'}</small></button>`;
   }).join('');
-  const proofs = dueP.slice(0, 3).map(x => `<button type="button" class="bwb-link" data-act="bw-proof" data-k="${esc(x.k)}">Lihat bukti bayar ${esc(d.owner)} · ${esc(patLbl(x.k))}</button>`).join('');
+  const proofs = dueP.slice(0, 24).map(x => `<button type="button" class="bwb-link" data-act="bw-proof" data-k="${esc(x.k)}">Lihat bukti bayar ${esc(d.owner)} · ${esc(patLbl(x.k))}</button>`).join('');
   const accts = d.accts.map((a, i) => `<li><span><b>${esc(a.b)} ${esc(a.no)}</b><small>${a.n ? 'a.n. ' + esc(a.n) : ''}</small></span><button type="button" class="btn btn-ghost btn-sm" data-act="bw-copy" data-i="${i}">Salin</button></li>`).join('');
   const hero = `<div class="bwb-t bwb-pay"><div><p class="bwb-k">TAGIHAN DARI ${esc(String(d.owner).toUpperCase())} · ${esc(String(d.svc).toUpperCase())}</p><div class="bwb-amt" id="bw-amt">${fmtRp(amt)}</div><p class="bwb-sub">Bagian ${esc(d.person)} · ${esc(per)} · <span id="bw-cnt">${n} periode dipilih</span></p></div><div class="bwb-seg" role="group" aria-label="Pilih cepat">${seg}</div></div>`;
   app.innerHTML = `<main class="bwb">${bwHead(P, d, hero)}<div class="bwb-w bwb-body">

@@ -1,8 +1,8 @@
 {
- "version": "1.24.1",
- "build": 48,
+ "version": "1.24.2",
+ "build": 49,
  "date": "2026-12-02",
  "notes": [
-  "Patungan: bukti bayar diunggah per bulan."
+  "Patungan: teman melihat bukti semua bulan tagihan."
  ]
 }
