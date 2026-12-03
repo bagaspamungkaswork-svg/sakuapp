@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.24.2', APP_BUILD = 49;
+const APP_VERSION = '1.24.3', APP_BUILD = 50;
 const CHANGELOG = [
+  { v: '1.24.3', d: '2026-12-03', items: ['Halaman Tentang: teks bantuan diganti menjadi ajakan mengirim masukan dan kendala lewat email ke tim terkait untuk kami review.'] },
   { v: '1.24.2', d: '2026-12-02', items: ['Patungan: halaman teman kini menampilkan bukti bayar semua bulan yang ditagih, tidak lagi hanya tiga bulan pertama sehingga November dan Desember tidak terlihat.'] },
   { v: '1.24.1', d: '2026-12-02', items: ['Patungan: bukti bayar Anda diunggah per bulan. Satu unggahan hanya untuk satu bulan, jadi bulan berikutnya tetap diunggah sendiri walau fotonya sama.'] },
   { v: '1.24.0', d: '2026-12-01', items: ['Patungan: saat menerima bukti bayar teman, pilih rekening tujuan lebih dulu. Nominal yang diterima otomatis tercatat sebagai pemasukan ke rekening itu, sehingga saldo sesuai dengan uang yang benar-benar keluar dan masuk.'] },
@@ -7091,7 +7092,7 @@ const I18N_EN = {
   "Sederhana": "Simple",
   "Satu buku kas, tanpa istilah rumit.": "One cash book, no complicated jargon.",
   "Kata sandi dan keluar otomatis menjaga akun Anda.": "Your password and auto sign-out keep your account safe.",
-  "Ada masukan atau kendala? Hubungi administrator SaKu yang membuat akun Anda.": "Got feedback or a problem? Contact the SaKu administrator who created your account.",
+  "Ada masukan dan kendala, email kepada tim terkait dan akan direview oleh kami.": "Got feedback or a problem? Email the team and we will review it.",
   "Halaman Rekening dirapikan (jarak antar kartu seragam, ringkasan ganda disembunyikan); submenu baru Tentang Aplikasi di Pengaturan": "Accounts page tidied (even card spacing, duplicate summary hidden); new About the App submenu in Settings",
   "Tentang SaKu": "About SaKu",
   "tepat di akhir": "right at the end",
@@ -8546,7 +8547,7 @@ function aboutHTML() {
     <p class="ab-p">Buku kas pribadi yang rapi: catat, atur, dan pantau uang Anda dari HP maupun laptop.</p>
     <h3 class="ver-h">Yang bisa Anda lakukan</h3><ul class="ab-g">${f.map(tile).join('')}</ul>
     <h3 class="ver-h">Prinsip SaKu</h3><ul class="ab-g ab-g3">${p.map(tile).join('')}</ul>
-    <p class="ab-help">Ada masukan atau kendala? Hubungi administrator SaKu yang membuat akun Anda.</p></div>`;
+    <p class="ab-help">Ada masukan dan kendala, email kepada tim terkait dan akan direview oleh kami.</p></div>`;
 }
 function aboutLog() { const n = CHANGELOG.length; return n > 6 ? CHANGELOG.slice(0, 5).concat([CHANGELOG[n - 1]]) : CHANGELOG; }
 function dtMoreClose() { $$('.dt-more-wrap.open').forEach(w => { w.classList.remove('open'); const b = w.querySelector('.dt-more-b'); if (b) b.setAttribute('aria-expanded', 'false'); }); }
