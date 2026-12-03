@@ -1,8 +1,8 @@
 {
- "version": "1.24.3",
- "build": 50,
+ "version": "1.25.0",
+ "build": 51,
  "date": "2026-12-03",
  "notes": [
-  "Teks bantuan: kirim masukan dan kendala lewat email."
+  "Tanya SaKu kini popup dari maskot."
  ]
 }

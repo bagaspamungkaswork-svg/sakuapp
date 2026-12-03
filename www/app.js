@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.24.3', APP_BUILD = 50;
+const APP_VERSION = '1.25.0', APP_BUILD = 51;
 const CHANGELOG = [
+  { v: '1.25.0', d: '2026-12-03', items: ['Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.'] },
   { v: '1.24.3', d: '2026-12-03', items: ['Halaman Tentang: teks bantuan diganti menjadi ajakan mengirim masukan dan kendala lewat email ke tim terkait untuk kami review.'] },
   { v: '1.24.2', d: '2026-12-02', items: ['Patungan: halaman teman kini menampilkan bukti bayar semua bulan yang ditagih, tidak lagi hanya tiga bulan pertama sehingga November dan Desember tidak terlihat.'] },
   { v: '1.24.1', d: '2026-12-02', items: ['Patungan: bukti bayar Anda diunggah per bulan. Satu unggahan hanya untuk satu bulan, jadi bulan berikutnya tetap diunggah sendiri walau fotonya sama.'] },
@@ -6812,6 +6813,12 @@ const I18N_EN = {
   "Tanya": "Ask",
   "Tanya keuangan Anda dengan bahasa sehari-hari": "Ask about your finances in everyday language",
   "Tanya SaKu": "Ask SaKu",
+  "Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.": "Ask SaKu is now a popup from the mascot: continue the chat right where you are without opening a menu. The Ask SaKu menu in More is removed.",
+  "Jawaban dihitung di perangkat ini dari data SaKu Anda. Bukan nasihat keuangan profesional.": "Answers are computed on this device from your SaKu data. Not professional financial advice.",
+  "Perkecil": "Shrink",
+  "Perluas": "Expand",
+  "Mulai baru": "New chat",
+  "Mulai percakapan baru": "Start a new conversation",
   "Tanya SaKu: asisten keuangan interaktif dari data Anda sendiri": "Ask SaKu: an interactive finance assistant built on your own data",
   "Tanya soal keuangan Anda…": "Ask about your finances…",
   "tapi": "but",
@@ -7936,7 +7943,7 @@ function rejectReg(id) {
 
 function navItems() {
   if (isAdmin()) return [['admin', 'Administrator', 'shield', 'Admin'], ['tentang', 'Tentang Aplikasi', 'info', 'Tentang'], ['akun', 'Pengaturan', 'settings', 'Akun']];
-  const items = NAV_GROUPS.map(g => [g.id, g.label, g.icon, g.tab]);
+  const items = NAV_GROUPS.filter(g => g.id !== 'asisten').map(g => [g.id, g.label, g.icon, g.tab]);   // Tanya SaKu kini popup dari maskot, bukan menu
   if (isHelper()) items.splice(items.length - 1, 0, ['admin', 'Admin', 'shield', 'Admin']);   // admin pembantu: semua menu biasa + menu Admin sebelum Pengaturan
   return items;
 }
@@ -8003,7 +8010,6 @@ function shellHTML() {
     <div class="more-scrim" data-act="more-close"></div>
     <div class="more-sh" role="menu" aria-label="Menu lainnya"><span class="more-grab" aria-hidden="true"></span>
       <div class="more-h"><span class="avatar sm" aria-hidden="true">${esc(initials(m.name))}</span><span class="more-who"><b>${esc(m.name)}</b><small>Menu lainnya</small></span><button type="button" class="more-x" data-act="more-close" aria-label="Tutup menu">${ic('x', 20)}</button></div>
-      ${mk('asisten', 'mi-ask', `${SHP}<span class="mi-ic">${ic('sparkle', 24)}</span><span class="mi-t"><b>Tanya SaKu</b><small>Tanya keuangan Anda dengan bahasa sehari-hari</small></span>`)}
       <div class="more-bento">
         ${mk('tagihan', 'mi-bill', `<span class="mi-top"><span class="mi-ic">${ic('receipt', 22)}</span><span class="nbadge sm" data-due-badge hidden></span></span><b>Tagihan</b><span class="mi-due" data-more-due><small>Lihat jatuh tempo, cicilan, dan hutang</small></span>`)}
         ${mk('rencana', 'mi-plan', `<span class="mi-top"><span class="mi-ic">${ic('flag', 20)}</span><b>Rencana</b></span><span class="mi-bud" data-more-bud><small>Anggaran, target, simpanan</small></span>`)}
@@ -12226,23 +12232,44 @@ function botSend(q) {
   setTimeout(() => { B.msgs.pop(); B.msgs.push(botReply(q)); if (B.msgs.length > 60) B.msgs.splice(0, B.msgs.length - 60); B.busy = false; botPaint(); const i2 = $('#bot-q'); if (i2 && window.matchMedia && window.matchMedia('(min-width: 1000px)').matches) i2.focus(); }, 380);
 }
 VIEWS.asisten = {
-  mount(v) {
-    const B = botState(); if (!B.msgs.length) B.msgs.push(botReply(''));
-    v.innerHTML = `<div class="page-head"><div><p class="hello">Asisten keuangan dari catatan Anda sendiri</p><h1>Tanya SaKu</h1></div><button type="button" class="btn btn-ghost btn-sm" data-act="bot-reset">Mulai ulang</button></div>
-      <section class="card bot-card"><div class="bot-log" id="bot-log" translate="no" role="log" aria-live="polite" aria-label="Percakapan dengan Tanya SaKu"></div>
-      <form id="bot-form" class="bot-form" novalidate><label class="sr-only" for="bot-q">Tulis pertanyaan</label><input class="input" id="bot-q" maxlength="300" autocomplete="off" placeholder="Tanya soal keuangan Anda…"><button class="btn btn-primary" type="submit" aria-label="Kirim">${ic('chevr', 18)}</button></form>
-      <p class="bot-note">Jawaban dihitung di perangkat ini dari data SaKu Anda dan tidak dikirim ke pihak lain. Bukan nasihat keuangan profesional.</p></section>`;
-    botPaint();
-  },
-  update() { /* percakapan tidak digambar ulang saat data berubah; jawaban berikutnya memakai data terbaru */ }
+  mount(v) { v.innerHTML = ''; setTimeout(() => { S.view = 'rekap'; renderView(); askOpen(); }, 0); },   // alamat lama /tanya: buka Beranda lalu popup
+  update() { }
 };
 ACT['bot-ask'] = el => botSend(el.dataset.q);
+/* ---- Tanya SaKu sebagai popup: obrolan bisa dilanjutkan di tempat, tanpa membuka menu ---- */
+function askOpen() {
+  if (document.getElementById('ask-pop')) return;
+  const B = botState(); if (!B.msgs.length) B.msgs.push(botReply(''));
+  const el = document.createElement('div'); el.id = 'ask-pop'; el.className = 'ask-pop';
+  el.innerHTML = `<div class="ask-bd" data-act="ask-close"></div><section class="ask-sh" role="dialog" aria-modal="true" aria-label="Tanya SaKu"><span class="ask-grab" aria-hidden="true"></span>
+    <header class="ask-hd"><b>Tanya SaKu</b><span class="ask-hb"><button type="button" class="ask-ib" data-act="bot-reset" aria-label="Mulai percakapan baru" title="Mulai baru">${ic('repeat', 16)}</button><button type="button" class="ask-ib ask-xp" data-act="ask-full" aria-label="Perluas" title="Perluas">${ic('chevd', 16)}</button><button type="button" class="ask-ib" data-act="ask-close" aria-label="Tutup" title="Tutup">${ic('x', 16)}</button></span></header>
+    <div class="bot-log ask-log" id="bot-log" translate="no" role="log" aria-live="polite" aria-label="Percakapan dengan Tanya SaKu"></div>
+    <form id="bot-form" class="bot-form ask-form" novalidate><label class="sr-only" for="bot-q">Tulis pertanyaan</label><input class="input" id="bot-q" maxlength="300" autocomplete="off" placeholder="Tanya soal keuangan Anda…"><button class="btn btn-primary" type="submit" aria-label="Kirim">${ic('chevr', 18)}</button></form>
+    <p class="bot-note ask-note">Jawaban dihitung di perangkat ini dari data SaKu Anda. Bukan nasihat keuangan profesional.</p></section>`;
+  document.body.appendChild(el); document.body.classList.add('ask-on'); botPaint();
+  requestAnimationFrame(() => { el.classList.add('in'); });
+  const sh = el.querySelector('.ask-sh'); let y0 = null;
+  sh.addEventListener('touchstart', e => { if (e.target.closest('.ask-grab,.ask-hd')) y0 = e.touches[0].clientY; }, { passive: true });
+  sh.addEventListener('touchend', e => { if (y0 != null) { const dy = e.changedTouches[0].clientY - y0; y0 = null; if (dy > 70) askClose(); } }, { passive: true });
+  document.addEventListener('keydown', askKey, true);
+  if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) { const i = $('#bot-q'); if (i) i.focus(); }
+}
+function askKey(e) { if (e.key === 'Escape') { e.stopPropagation(); askClose(); } }
+function askClose() {
+  const el = document.getElementById('ask-pop'); if (!el) return;
+  document.removeEventListener('keydown', askKey, true); document.body.classList.remove('ask-on'); el.classList.remove('in');
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
+  const b = document.querySelector('#ask-fab .ask-btn'); if (b) { try { b.focus(); } catch (e) { /* abaikan */ } }
+}
+ACT['ask-open'] = () => askOpen();
+ACT['ask-close'] = () => askClose();
+ACT['ask-full'] = () => { const el = document.getElementById('ask-pop'); if (!el) return; const f = el.classList.toggle('full'); const b = el.querySelector('.ask-xp'); if (b) { b.setAttribute('aria-label', f ? 'Perkecil' : 'Perluas'); b.title = f ? 'Perkecil' : 'Perluas'; } };
 ACT['bot-reset'] = () => { S.bot = null; const B = botState(); B.msgs.push(botReply('')); botPaint(); };
 document.addEventListener('submit', e => { if (e.target && e.target.id === 'bot-form') { e.preventDefault(); botSend(); } });
 
 /* Tombol mengambang Tanya SaKu: maskot kecil yang berkedip, dengan balon sapaan yang muncul sesekali */
 function askFabHTML() {
-  return `<div class="ask-fab" id="ask-fab"><span class="ask-tip" aria-hidden="true">Ada yang bisa dibantu?</span><button type="button" class="ask-btn" data-act="nav" data-v="asisten" aria-label="Tanya SaKu" title="Tanya SaKu"><span class="ask-face"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 40 40" fill="none"><rect x="4" y="8" width="32" height="24" rx="10" fill="#FFFFFF"/><rect class="ask-eye" x="12" y="15" width="5" height="8" rx="2.5" fill="#0E2347"/><rect class="ask-eye" x="23" y="15" width="5" height="8" rx="2.5" fill="#0E2347"/><path d="M16 26.5c2.4 1.8 5.6 1.8 8 0" stroke="#2F6BED" stroke-width="2" stroke-linecap="round"/><path d="M20 8V4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="3" r="2" fill="#22C08A"/></svg><span class="ask-dot" aria-hidden="true"></span></span></button></div>`;
+  return `<div class="ask-fab" id="ask-fab"><span class="ask-tip" aria-hidden="true">Ada yang bisa dibantu?</span><button type="button" class="ask-btn" data-act="ask-open" aria-label="Tanya SaKu" title="Tanya SaKu"><span class="ask-face"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 40 40" fill="none"><rect x="4" y="8" width="32" height="24" rx="10" fill="#FFFFFF"/><rect class="ask-eye" x="12" y="15" width="5" height="8" rx="2.5" fill="#0E2347"/><rect class="ask-eye" x="23" y="15" width="5" height="8" rx="2.5" fill="#0E2347"/><path d="M16 26.5c2.4 1.8 5.6 1.8 8 0" stroke="#2F6BED" stroke-width="2" stroke-linecap="round"/><path d="M20 8V4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="3" r="2" fill="#22C08A"/></svg><span class="ask-dot" aria-hidden="true"></span></span></button></div>`;
 }
 /* Balon sapaan hanya tampil sekali setiap aplikasi dibuka, bukan setiap pindah halaman */
 let ASK_HI = false;

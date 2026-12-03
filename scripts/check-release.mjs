@@ -2,7 +2,7 @@
    Gagal (kode 1) bila ada yang tidak sama. Dipanggil oleh tes dan oleh workflow build mobile. */
 import fs from 'node:fs';
 import path from 'node:path';
-const web = path.resolve(process.argv[2] || 'public'), pkgFile = process.argv[3] ? path.resolve(process.argv[3]) : null;
+const web = path.resolve(process.argv[2] || 'public'), pkgFile = process.argv[3] ? path.resolve(process.argv[3]) : (fs.existsSync(path.resolve(web, '..', 'package.json')) ? path.resolve(web, '..', 'package.json') : null);
 const app = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
 const m = /const APP_VERSION = '(\d+\.\d+\.\d+)', APP_BUILD = (\d+);/.exec(app);
 const errs = [];
