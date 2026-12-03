@@ -2,7 +2,8 @@
    Gagal (kode 1) bila ada yang tidak sama. Dipanggil oleh tes dan oleh workflow build mobile. */
 import fs from 'node:fs';
 import path from 'node:path';
-const web = path.resolve(process.argv[2] || 'public'), pkgFile = process.argv[3] ? path.resolve(process.argv[3]) : (fs.existsSync(path.resolve(web, '..', 'package.json')) ? path.resolve(web, '..', 'package.json') : null);
+const web = path.resolve(process.argv[2] || 'public'), pkgFile = process.argv[3] ? path.resolve(process.argv[3]) : autoPkg(path.resolve(web, '..', 'package.json'));
+function autoPkg(f) { try { return /"name"\s*:\s*"saku-(domainesia|mobile)/.test(fs.readFileSync(f, 'utf8')) || fs.statSync(f).size === 0 ? f : null; } catch (e) { return null; } }
 const app = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
 const m = /const APP_VERSION = '(\d+\.\d+\.\d+)', APP_BUILD = (\d+);/.exec(app);
 const errs = [];
