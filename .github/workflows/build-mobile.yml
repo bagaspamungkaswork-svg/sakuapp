@@ -95,6 +95,18 @@ jobs:
                       keyAlias 'saku'
                       keyPassword System.getenv('KS_PASS')
                   }
+                  release {
+                      storeFile file('saku.keystore')
+                      storeType 'pkcs12'
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias 'saku'
+                      keyPassword System.getenv('KS_PASS')
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
               }
           }
           GRADLE
@@ -115,12 +127,20 @@ jobs:
               exit 1
             fi
           fi
+          # Paket untuk Google Play (AAB). Hanya dibuat bila kunci tetap terbuka: Play menolak AAB bertanda debug.
+          if [ "$SIGNED" = 1 ]; then
+            if ./gradlew bundleRelease --no-daemon; then echo "AAB: siap"; else echo "::warning::Gagal membuat AAB untuk Google Play; APK tetap terbit."; fi
+          else
+            echo "::warning::AAB untuk Google Play dilewati karena kunci tetap tidak terbuka."
+          fi
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - name: Siapkan berkas rilis
         run: |
           V=$(node -p "require('./package.json').version")
           cp android/app/build/outputs/apk/debug/app-debug.apk saku.apk
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          if [ -f "$AAB" ]; then cp "$AAB" saku.aab; echo "HAS_AAB=1" >> "$GITHUB_ENV"; fi
           node -e "
             const fs = require('fs');
             let j = {}; try { j = JSON.parse(fs.readFileSync('www/version.json', 'utf8')); } catch (e) {}
@@ -137,12 +157,18 @@ jobs:
         run: |
           TAG="v$V-b${{ github.run_number }}"
           NOTES=$(node -e "try { const j = require('./version.json'); console.log((j.notes || []).map(n => '- ' + n).join('\n')); } catch (e) {}")
-          gh release create "$TAG" saku.apk version.json --title "SaKu v$V (build ${{ github.run_number }})" --notes "${NOTES:-Pembaruan SaKu}" --latest
+          FILES="saku.apk version.json"; [ -f saku.aab ] && FILES="$FILES saku.aab"
+          gh release create "$TAG" $FILES --title "SaKu v$V (build ${{ github.run_number }})" --notes "${NOTES:-Pembaruan SaKu}" --latest
       - uses: actions/upload-artifact@v4
         with:
           name: saku-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saku-android-aab
+          path: saku.aab
+          if-no-files-found: ignore
 
   ios:
     name: iOS (uji bangun simulator)

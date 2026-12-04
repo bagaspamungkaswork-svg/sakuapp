@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.25.0', APP_BUILD = 51;
+const APP_VERSION = '1.25.1', APP_BUILD = 52;
 const CHANGELOG = [
+  { v: '1.25.1', d: '2026-12-04', items: ['Ditambahkan halaman Kebijakan Privasi di alamat /privasi.html, dibutuhkan untuk Google Play.'] },
   { v: '1.25.0', d: '2026-12-03', items: ['Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.'] },
   { v: '1.24.3', d: '2026-12-03', items: ['Halaman Tentang: teks bantuan diganti menjadi ajakan mengirim masukan dan kendala lewat email ke tim terkait untuk kami review.'] },
   { v: '1.24.2', d: '2026-12-02', items: ['Patungan: halaman teman kini menampilkan bukti bayar semua bulan yang ditagih, tidak lagi hanya tiga bulan pertama sehingga November dan Desember tidak terlihat.'] },
@@ -6813,6 +6814,7 @@ const I18N_EN = {
   "Tanya": "Ask",
   "Tanya keuangan Anda dengan bahasa sehari-hari": "Ask about your finances in everyday language",
   "Tanya SaKu": "Ask SaKu",
+  "Ditambahkan halaman Kebijakan Privasi di alamat /privasi.html, dibutuhkan untuk Google Play.": "A Privacy Policy page was added at /privasi.html, required for Google Play.",
   "Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.": "Ask SaKu is now a popup from the mascot: continue the chat right where you are without opening a menu. The Ask SaKu menu in More is removed.",
   "Jawaban dihitung di perangkat ini dari data SaKu Anda. Bukan nasihat keuangan profesional.": "Answers are computed on this device from your SaKu data. Not professional financial advice.",
   "Perkecil": "Shrink",
