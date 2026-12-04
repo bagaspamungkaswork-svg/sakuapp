@@ -2,8 +2,9 @@
 'use strict';
 /* ================= Konstanta & util ================= */
 /* Versi aplikasi: naikkan APP_VERSION (MAJOR.MINOR.PATCH) dan APP_BUILD setiap pembaruan, lalu tambah satu butir di CHANGELOG. VERSION di akar proyek harus sama. */
-const APP_VERSION = '1.25.1', APP_BUILD = 52;
+const APP_VERSION = '1.25.2', APP_BUILD = 53;
 const CHANGELOG = [
+  { v: '1.25.2', d: '2026-12-04', items: ['Alamat email tim ditampilkan di halaman Tentang dan Kebijakan Privasi.'] },
   { v: '1.25.1', d: '2026-12-04', items: ['Ditambahkan halaman Kebijakan Privasi di alamat /privasi.html, dibutuhkan untuk Google Play.'] },
   { v: '1.25.0', d: '2026-12-03', items: ['Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.'] },
   { v: '1.24.3', d: '2026-12-03', items: ['Halaman Tentang: teks bantuan diganti menjadi ajakan mengirim masukan dan kendala lewat email ke tim terkait untuk kami review.'] },
@@ -6814,6 +6815,7 @@ const I18N_EN = {
   "Tanya": "Ask",
   "Tanya keuangan Anda dengan bahasa sehari-hari": "Ask about your finances in everyday language",
   "Tanya SaKu": "Ask SaKu",
+  "Alamat email tim ditampilkan di halaman Tentang dan Kebijakan Privasi.": "The team email address is shown on the About page and the Privacy Policy.",
   "Ditambahkan halaman Kebijakan Privasi di alamat /privasi.html, dibutuhkan untuk Google Play.": "A Privacy Policy page was added at /privasi.html, required for Google Play.",
   "Tanya SaKu kini berupa popup dari maskot: obrolan bisa dilanjutkan di tempat tanpa membuka menu. Menu Tanya SaKu di Lainnya dihapus.": "Ask SaKu is now a popup from the mascot: continue the chat right where you are without opening a menu. The Ask SaKu menu in More is removed.",
   "Jawaban dihitung di perangkat ini dari data SaKu Anda. Bukan nasihat keuangan profesional.": "Answers are computed on this device from your SaKu data. Not professional financial advice.",
@@ -8555,7 +8557,7 @@ function aboutHTML() {
     <p class="ab-p">Buku kas pribadi yang rapi: catat, atur, dan pantau uang Anda dari HP maupun laptop.</p>
     <h3 class="ver-h">Yang bisa Anda lakukan</h3><ul class="ab-g">${f.map(tile).join('')}</ul>
     <h3 class="ver-h">Prinsip SaKu</h3><ul class="ab-g ab-g3">${p.map(tile).join('')}</ul>
-    <p class="ab-help">Ada masukan dan kendala, email kepada tim terkait dan akan direview oleh kami.</p></div>`;
+    <p class="ab-help">Ada masukan dan kendala, email kepada tim terkait dan akan direview oleh kami.</p><p class="ab-help"><a href="mailto:bagaspamungkaswork@gmail.com">bagaspamungkaswork@gmail.com</a></p></div>`;
 }
 function aboutLog() { const n = CHANGELOG.length; return n > 6 ? CHANGELOG.slice(0, 5).concat([CHANGELOG[n - 1]]) : CHANGELOG; }
 function dtMoreClose() { $$('.dt-more-wrap.open').forEach(w => { w.classList.remove('open'); const b = w.querySelector('.dt-more-b'); if (b) b.setAttribute('aria-expanded', 'false'); }); }

@@ -1,8 +1,8 @@
 {
- "version": "1.25.1",
- "build": 52,
+ "version": "1.25.2",
+ "build": 53,
  "date": "2026-12-04",
  "notes": [
-  "Halaman Kebijakan Privasi ditambahkan."
+  "Alamat email tim ditampilkan di Tentang dan Kebijakan Privasi."
  ]
 }
