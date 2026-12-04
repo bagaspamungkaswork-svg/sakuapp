@@ -9,7 +9,7 @@ Proyek ini membungkus aplikasi web SaKu (*Simpan, Anggaran, Keluar-masuk, Uang*)
 | Berkas | Fungsi |
 |---|---|
 | `www/` | Aplikasi web yang akan dibungkus (edisi server Domainesia). `www/saku-config.js` berisi alamat server |
-| `capacitor.config.json` | Nama aplikasi (`SaKu`), ID paket (`id.web.sakupribadi`), warna latar |
+| `capacitor.config.json` | Nama aplikasi (`SaKu`), ID paket (`sakupribadi.web.id`), warna latar |
 | `assets/` | Logo SaKu: ikon (latar putih) dan layar pembuka terang/gelap, diubah otomatis ke semua ukuran |
 | `scripts/patch-native.sh` | Menambah izin kamera dan foto (untuk foto struk) ke proyek native |
 | `.github/workflows/build-mobile.yml` | Membangun APK Android (dan uji bangun iOS) di cloud GitHub |
@@ -60,7 +60,7 @@ Alur kerja GitHub juga punya tugas `iOS (uji bangun simulator)` yang hanya memas
 
 Tombol "Masuk dengan Google" di aplikasi hanya dipasang bila Anda menyediakan **Web Client ID** Google. Tanpa itu, APK dibangun seperti biasa dan tombolnya tidak muncul.
 
-1. Di Google Cloud Console (proyek yang sama dengan Firebase Anda) buat dua **OAuth client ID**: satu bertipe **Web application** (salin Client ID-nya) dan satu bertipe **Android** dengan nama paket `id.web.sakupribadi` dan sidik jari SHA-1 kunci tanda tangan SaKu: `FB:5E:06:5A:DC:83:8B:A7:0C:97:8E:AC:B6:CC:11:DF:02:87:1F:D1`.
+1. Di Google Cloud Console (proyek yang sama dengan Firebase Anda) buat dua **OAuth client ID**: satu bertipe **Web application** (salin Client ID-nya) dan satu bertipe **Android** dengan nama paket `sakupribadi.web.id` dan sidik jari SHA-1 kunci tanda tangan SaKu: `FB:5E:06:5A:DC:83:8B:A7:0C:97:8E:AC:B6:CC:11:DF:02:87:1F:D1`.
 2. Di GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**, nama `GOOGLE_WEB_CLIENT_ID`, isi Web Client ID tadi.
 3. Jalankan ulang workflow. Bila plugin Google gagal dikompilasi, workflow otomatis membangun ulang tanpa plugin supaya rilis tetap terbit.
 4. Di Firebase Console aktifkan **Authentication → Sign-in method → Google**, dan terbitkan ulang `firestore.rules` dari paket `saku-firebase`.
@@ -97,4 +97,4 @@ Aplikasi mobile membaca dan menulis data ke server SaKu di Domainesia (PHP + MyS
 - Alamat server ada di `www/saku-config.js` (bawaan `https://sakupribadi.web.id`). Untuk menggantinya tanpa mengubah berkas, isi variabel repositori **SAKU_API_URL** di GitHub: Settings → Secrets and variables → Actions → Variables. Harus berawalan `https://`.
 - Server mengizinkan aplikasi lewat CORS untuk asal `https://localhost` (Android), `capacitor://localhost` (iOS), dan alamat tambahan di `CORS_ORIGINS` pada `config.php`. Pakai `api.php` dari paket `saku-domainesia-php-v1.21.2` ke atas.
 - Akun dan data sama dengan versi web: masuk dengan akun yang ada di server.
-- **Masuk dengan Google** di aplikasi native: isi variabel **GOOGLE_WEB_CLIENT_ID** (Web Client ID yang sama dengan `GOOGLE_CLIENT_ID` di `config.php`). Untuk Android, tambahkan juga OAuth client tipe *Android* di Google Cloud dengan nama paket `id.web.sakupribadi` dan SHA-1 kunci tanda tangan APK.
+- **Masuk dengan Google** di aplikasi native: isi variabel **GOOGLE_WEB_CLIENT_ID** (Web Client ID yang sama dengan `GOOGLE_CLIENT_ID` di `config.php`). Untuk Android, tambahkan juga OAuth client tipe *Android* di Google Cloud dengan nama paket `sakupribadi.web.id` dan SHA-1 kunci tanda tangan APK.
