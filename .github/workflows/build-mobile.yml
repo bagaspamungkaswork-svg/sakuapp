@@ -74,6 +74,10 @@ jobs:
           V=$(node -p "require('../package.json').version")
           sed -i "s/versionName \".*\"/versionName \"$V\"/; s/versionCode [0-9][0-9]*/versionCode ${{ github.run_number }}/" app/build.gradle
           grep -n "versionName\|versionCode" app/build.gradle
+          # Google Play (perlindungan otomatis) mewajibkan minSdk 24 atau lebih tinggi; bawaan Capacitor 23.
+          sed -i -E 's/minSdkVersion *= *[0-9]+/minSdkVersion = 24/' variables.gradle
+          grep -n "minSdkVersion" variables.gradle
+          grep -qE 'minSdkVersion *= *24' variables.gradle || { echo "::error::minSdkVersion gagal diubah ke 24"; exit 1; }
           # Kunci tanda tangan tetap supaya update bisa dipasang di atas versi lama. Kuncinya tersimpan terenkripsi (AES-256) di
           # signing/saku.keystore.enc; hanya kata sandinya yang menjadi secret (ANDROID_KEYSTORE_PASSWORD). Gagal dibuka: kunci debug sementara.
           SIGNED=0
