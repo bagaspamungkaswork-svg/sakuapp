@@ -78,6 +78,13 @@ jobs:
           sed -i -E 's/minSdkVersion *= *[0-9]+/minSdkVersion = 24/' variables.gradle
           grep -n "minSdkVersion" variables.gradle
           grep -qE 'minSdkVersion *= *24' variables.gradle || { echo "::error::minSdkVersion gagal diubah ke 24"; exit 1; }
+          # Google Play mewajibkan target API 36 (Android 16). compileSdk ikut 36, dan plugin Android Gradle dinaikkan ke versi yang mendukungnya.
+          sed -i -E 's/(compileSdkVersion|targetSdkVersion) *= *[0-9]+/\1 = 36/' variables.gradle
+          sed -i -E "s#(com\.android\.tools\.build:gradle:)[0-9.]+#\18.9.1#" build.gradle
+          grep -n "SdkVersion" variables.gradle; grep -n "tools.build:gradle" build.gradle; grep -n "distributionUrl" gradle/wrapper/gradle-wrapper.properties
+          grep -qE 'targetSdkVersion *= *36' variables.gradle && grep -qE 'compileSdkVersion *= *36' variables.gradle || { echo "::error::target/compileSdk gagal diubah ke 36"; exit 1; }
+          grep -q 'tools.build:gradle:8.9.1' build.gradle || { echo "::error::Versi plugin Android Gradle gagal diubah ke 8.9.1"; exit 1; }
+          sed -i -E 's#gradle-[0-9.]+-(all|bin)\.zip#gradle-8.11.1-\1.zip#' gradle/wrapper/gradle-wrapper.properties
           # Kunci tanda tangan tetap supaya update bisa dipasang di atas versi lama. Kuncinya tersimpan terenkripsi (AES-256) di
           # signing/saku.keystore.enc; hanya kata sandinya yang menjadi secret (ANDROID_KEYSTORE_PASSWORD). Gagal dibuka: kunci debug sementara.
           SIGNED=0
