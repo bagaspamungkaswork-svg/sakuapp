@@ -85,6 +85,12 @@ jobs:
           grep -qE 'targetSdkVersion *= *36' variables.gradle && grep -qE 'compileSdkVersion *= *36' variables.gradle || { echo "::error::target/compileSdk gagal diubah ke 36"; exit 1; }
           grep -q 'tools.build:gradle:8.9.1' build.gradle || { echo "::error::Versi plugin Android Gradle gagal diubah ke 8.9.1"; exit 1; }
           sed -i -E 's#gradle-[0-9.]+-(all|bin)\.zip#gradle-8.11.1-\1.zip#' gradle/wrapper/gradle-wrapper.properties
+          # SaKu tidak memakai iklan. Hapus izin ID iklan (AD_ID) yang terbawa dari pustaka Google, supaya deklarasi Play "Advertising ID" cukup dijawab "No".
+          MF=app/src/main/AndroidManifest.xml
+          if ! grep -q 'xmlns:tools=' "$MF"; then sed -i '0,/<manifest /s//<manifest xmlns:tools="http:\/\/schemas.android.com\/tools" /' "$MF"; fi
+          if ! grep -q 'permission.AD_ID' "$MF"; then sed -i '0,/<application/s//<uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" \/>\n    <application/' "$MF"; fi
+          grep -q 'permission.AD_ID' "$MF" && grep -q 'xmlns:tools=' "$MF" || { echo "::error::Izin AD_ID gagal dihapus dari manifes"; exit 1; }
+          grep -n "AD_ID\|xmlns:tools" "$MF"
           # Kunci tanda tangan tetap supaya update bisa dipasang di atas versi lama. Kuncinya tersimpan terenkripsi (AES-256) di
           # signing/saku.keystore.enc; hanya kata sandinya yang menjadi secret (ANDROID_KEYSTORE_PASSWORD). Gagal dibuka: kunci debug sementara.
           SIGNED=0
